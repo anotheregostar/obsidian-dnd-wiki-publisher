@@ -2,8 +2,8 @@ import { CorePreview, coreHashes, dynamicFence } from './core-compat.js';
 import { renderSummary } from '../renderers/summary.js';
 import { isDmSummary, isPlayerJournal, summaryKind } from './summaries.js';
 import { renderDmSummary } from '../renderers/dm-summary.js';
-import { renderQuest } from '../renderers/quest.js';
-import { renderEvent } from '../renderers/event.js';
+import { renderQuest,renderProjectedQuest } from '../renderers/quest.js';
+import { renderEvent,renderProjectedEvent } from '../renderers/event.js';
 import { bodyContracts, bodyType, structuralBody, coreBodyTail, coreAuthoredTail } from './templates.js';
 import { linkTarget } from './chronology.js';
 import { renderPlayerJournal } from '../renderers/player-journal.js';
@@ -106,13 +106,18 @@ export class Renderer {
       };
       let content:string;
       if(type==='npc')content=await renderNpc(note,context);
-      else if(type==='quest')content=await renderQuest(note,{...context,participant:async reference=>this.participant(reference,note,coreBody),resolveNote:reference=>{const target=linkTarget(record(reference)?reference.path:reference);if(!target)fail('INVALID_QUEST_SESSION_REFERENCE');if(target.includes('#'))fail('ANCHOR_REFERENCE_UNSUPPORTED');return this.resolver.find(target,note.path);}});
-      else content=await renderEvent(note,{...context,legacyDateMaps:coreBody,participant:async reference=>this.participant(reference,note,coreBody)});
+      else if(type==='quest'){
+        const questContext={...context,participant:async(reference:string)=>this.participant(reference,note,coreBody),resolveNote:(reference:unknown)=>{const target=linkTarget(record(reference)?reference.path:reference);if(!target)fail('INVALID_QUEST_SESSION_REFERENCE');if(target.includes('#'))fail('ANCHOR_REFERENCE_UNSUPPORTED');return this.resolver.find(target,note.path);}};
+        content=coreBody?await renderProjectedQuest(note,questContext,[...this.core!.owners.values(),...this.core!.historicalOwners.values()]):await renderQuest(note,questContext);
+      }else{
+        const eventContext={...context,legacyDateMaps:coreBody,participant:async(reference:string)=>this.participant(reference,note,coreBody)};
+        content=coreBody?await renderProjectedEvent(note,eventContext,[...this.core!.owners.values(),...this.core!.historicalOwners.values()]):await renderEvent(note,eventContext);
+      }
       if(coreBody){
-        // The original comment is a hidden authoring archive, not active note content.
-        // Strip complete HTML comments before checking for dynamic controls.
+        // Native typed Event/Quest sections replace the old generic activity
+        // dump; authored narrative tails remain available, never raw controls.
         const prose=coreAuthoredTail(tail);
-        content='<section class="callout"><h2>Stored note fields (legacy-compatible preview)</h2>'+content+'</section>'+await this.core!.history(note,context.value)+(prose?await this.markdown(prose,note,next,false,true):'');
+        if(prose)content+=await this.markdown(prose,note,next,false,true);
       }
       return content;
     }
@@ -233,6 +238,3 @@ export class Renderer {
   }
 }
 function decode(s:string){try{return decodeURIComponent(s);}catch{fail('INVALID_LINK_ENCODING');}}
-
-
-
