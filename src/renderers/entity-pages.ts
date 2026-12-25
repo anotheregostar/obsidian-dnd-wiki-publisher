@@ -1,6 +1,7 @@
 import {array,record,type Metadata,type ProjectedNote} from '../core/model.js';
 import {basename,dateKey,formatDate,linkTarget} from '../core/chronology.js';
 import {renderCarousel} from '../ui/carousel.js';
+import {journalListHtml} from '../ui/journal-list.js';
 import {renderNativeInfobox} from '../ui/native-infobox.js';
 import {extractLegacyBody} from '../core/legacy-body.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
@@ -31,7 +32,7 @@ export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tab
  let image='';
  if(body.images.length===1)image=await c.image(body.images[0]);
  else if(body.images.length>1)c.diagnostic('CHARACTER_PORTRAIT_AMBIGUOUS');
- else if(nonempty(d.primary_image))image=await c.image(d.primary_image);
+ else if(nonempty(d.primary_image))image=array(d.alternate_images).some(record)?await renderCarousel(note,c):await c.image(d.primary_image);
  const details=await fields(d,[['Race','race'],['Class','class'],['Level','level'],['Age','age'],['Age group','age_group'],['Gender','gender'],['Status','status'],['Alignment','alignment'],['Role','role'],['Titles','titles'],['Affiliations','affiliations']],c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):profile(image,details);
  if(nonempty(d.summary))html+=section('Character overview',await c.value(d.summary));
@@ -47,15 +48,15 @@ export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tab
   if(String(n.data.type).toLowerCase()!=='playersummary'||n.data.campaign!==d.campaign||typeof n.data.character!=='string'||!dateKey(n.data.session_date))return false;
   const ref=linkTarget(n.data.character);if(!ref||ref.includes('#'))return false;
   return c.resolve(ref)?.path===note.path;
- }).sort((a,b)=>String(b.data.session_date).localeCompare(String(a.data.session_date))||a.path.localeCompare(b.path));
+ }).sort((a,b)=>dateKey(b.data.session_date)!.localeCompare(dateKey(a.data.session_date)!)||a.path.localeCompare(b.path));
  let journalHtml='';
  if(journals.length){
-  let rows='';
+  const rows:string[]=[];
   for(const n of journals){
    const date=dateKey(n.data.session_date)!;
-   rows+='<details class="session-entry"><summary><span class="session-entry-title">'+c.dateLink(n,formatDate(date))+'</span></summary><div class="session-entry-inner">'+await c.value(n.data.summary)+'</div></details>';
+   rows.push('<details class="session-entry"><summary><span class="session-entry-title">'+c.dateLink(n,formatDate(date))+'</span></summary><div class="session-entry-inner">'+await c.value(n.data.summary)+'</div></details>');
   }
-  journalHtml=section('Player journals','<div class="session-entry-list">'+rows+'</div>');
+  journalHtml=section('Player journals',journalListHtml(rows));
  }
  return html+(tabs?tabs.render(journalHtml):journalHtml);
 }

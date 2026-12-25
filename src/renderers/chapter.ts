@@ -67,7 +67,8 @@ export async function renderChapter(note:ProjectedNote,c:EntityPageContext,owner
   const lines=/(?:#|:)(L\d+(?:-L?\d+)?)$/i.exec(String(r.transcript_reference??''));
   return lines?'<p class="journal-quote-context">Recorded transcript reference: '+esc(lines[1])+'</p>':'';
  };
- let html=section('Chapter overview','<div class="journal-context"><div><strong>Campaign</strong><span>'+esc(d.campaign)+'</span></div><div><strong>Indexed sessions</strong><span>'+sessions.length+'</span></div>'+(filled(d.dm)?'<div><strong>DM</strong>'+await render(d.dm)+'</div>':'')+'</div>'+(filled(d.summary)?await render(d.summary):empty('No chapter overview recorded.')));
+ const cover=filled(d.primary_image)?await c.image(d.primary_image):'';
+ let html=(cover?'<figure class="entity-portrait chapter-cover">'+cover+'</figure>':'')+section('Chapter overview','<div class="journal-context"><div><strong>Campaign</strong><span>'+esc(d.campaign)+'</span></div><div><strong>Indexed sessions</strong><span>'+sessions.length+'</span></div>'+(filled(d.dm)?'<div><strong>DM</strong>'+await render(d.dm)+'</div>':'')+'</div>'+(filled(d.summary)?await render(d.summary):empty('No chapter overview recorded.')));
  let progression='';
  for(const s of sessions){
   const md=s.summary.data;

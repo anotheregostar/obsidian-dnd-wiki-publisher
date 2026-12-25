@@ -10,3 +10,5 @@ export function itemActivityGroups(rows:CoreRow[]):{row:CoreRow;rows:CoreRow[];c
 export function itemStateChangeModel(rows:CoreRow[]):{states:Record<string,ItemStateModel>;ignored:CoreRow[]};
 export function questStatus(rows:CoreRow[]):{status:string;text:string;date?:string};
 export function questObjectiveModel(rows:CoreRow[]):{checklist:{text:string;status:string}[];completedSteps:{text:unknown}[];openObjectives:{text:unknown}[];blockers:{text:unknown}[];warnings:string[]};
+export function wikilinks(value:unknown):string[];
+export function isItemCustodyMovement(record:unknown):boolean;

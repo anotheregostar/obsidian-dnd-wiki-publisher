@@ -71,3 +71,20 @@ test('mistyped item PNG extension accepted exclusively for valid PNG bytes in DM
  await assert.rejects(new Assets(v,[ref],'dm',[]).image(ref,{...note,data:{type:'npc'}}),/UNSUPPORTED_ASSET/);
  await assert.rejects(new Assets(v,[ref],'players',[]).image(ref,{...note,assetApprovals:[{path:ref,sha256:hash(png)}]}),/UNSUPPORTED_ASSET/);
 });
+
+test('dated custody confirmation can supersede older movement without claiming a dated transfer',async()=>{
+ const f={...fixtures,[tracker(later)]:fm({type:'sessiontracking',session_date:later,inventory_log:[
+  {id:'confirmation',item:'[[Relic]]',action:'updated',custody:'holder_confirmed',to_holder:'[[B]]',certainty:'confirmed',details:'Earlier transfer confirmed; exact handoff date unknown.'}]})};
+ const d:Diagnostic[]=[];const core=await CorePreview.load(vault(f),Object.keys(f),[note],d);
+ const view=await core.itemHistory(note,value);
+ assert.match(view.state,/Last explicitly confirmed holder: \[\[B\]\] \(confirmation on 2026-01-03; transfer date not established/);
+ assert.match(view.state,/Earlier movement evidence/);assert.match(view.state,/\[\[A\]\]/);
+ assert.match(view.activity,/Holder confirmation/);assert.ok(!d.some(x=>x.code==='CORE_ITEM_STORED_CUSTODY_DIFFERS'));
+});
+test('later possible transfer prevents a stale custody confirmation from dominating',async()=>{
+ const f={...fixtures,[tracker(later)]:fm({type:'sessiontracking',session_date:later,inventory_log:[
+  {id:'confirmation',item:'[[Relic]]',action:'updated',custody:'holder_confirmed',to_holder:'[[B]]',certainty:'confirmed'},
+  {id:'later',item:'[[Relic]]',action:'transferred',to_holder:'[[A]]',certainty:'partial'}]})};
+ const d:Diagnostic[]=[];const core=await CorePreview.load(vault(f),Object.keys(f),[note],d);
+ const view=await core.itemHistory(note,value);assert.doesNotMatch(view.state,/confirmation on/);assert.match(view.state,/Later uncertain custody-changing records/);
+});

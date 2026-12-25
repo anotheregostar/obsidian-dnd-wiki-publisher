@@ -13,7 +13,7 @@ const {buildIndex,entriesFor,questStatus,questObjectiveModel,latestKnownHolder,i
 const {aggregate}=relationships;
 const {isHidden,isSessionRecord}=policy;
 export const coreHashes={
- chapter:["dfa3834a3326f3e6986ee082ef137791660c151401c9d0d84bfb226532201710"],
+ chapter:["dfa3834a3326f3e6986ee082ef137791660c151401c9d0d84bfb226532201710","a4b8dd7937f32baf775476261ca070dc3f11c39d01987afc37f0f4ce922dcacc"],
  faction:['e421f5c8c4f0f8c9e171e1395d5ecab135ce53e89262db3e8c3f3da142788038'],
  item:['416d7fdf6e55d39bb131e0b832559244ec8a949ee906ac8739a885ff1fb543c2'],
  location:['50e14637fc3fe8015241ac8d69c6a3dbd7ddd1622777f05a5c7e52595a76d65a'],
@@ -388,8 +388,23 @@ export class CorePreview {
    }
   }
   rows.sort((a,b)=>a.date.localeCompare(b.date)||a.path.localeCompare(b.path)||a.field.localeCompare(b.field)||a.index-b.index);
-  const custody=latestKnownHolder(rows),states=itemStateChangeModel(rows);
+  const movement=latestKnownHolder(rows),states=itemStateChangeModel(rows);
+  let custody=movement;
+  // A dated report of a pre-existing holder is not a custody movement. Only
+  // an explicit, confirmed marker can supersede older movement evidence.
+  // Same-day or later movements and conflicting confirmations stay reviewable.
+  const confirmations=rows.filter(r=>r.field==='inventory_log'&&r.record.action==='updated'&&r.record.custody==='holder_confirmed'&&r.record.certainty==='confirmed'&&typeof r.record.to_holder==='string'&&engine.wikilinks(r.record.to_holder).length===1&&this.resolve(r.record.to_holder,campaign));
+  const lastConfirmation=confirmations.at(-1);
+  if(lastConfirmation&&!rows.some(r=>r.field==='inventory_log'&&r.date>=lastConfirmation.date&&engine.isItemCustodyMovement(r.record))){
+   const same=confirmations.filter(r=>r.date===lastConfirmation.date);
+   const targets=new Set(same.map(r=>this.resolve(r.record.to_holder as string,campaign)?.path));
+   if(targets.size===1){
+    const holder=engine.wikilinks(lastConfirmation.record.to_holder)[0];
+    custody={status:'holder',holder,date:lastConfirmation.date,text:`Last explicitly confirmed holder: [[${holder}]] (confirmation on ${lastConfirmation.date}; transfer date not established by this record).`};
+   }else custody={status:'unconfirmed',date:lastConfirmation.date,text:'Conflicting holder confirmations on the same date; current holder requires review.'};
+  }
   let state='<div class="item-custody"><span class="item-state-label">Tracking custody</span>'+await value(custody.text)+'</div>';
+  if(custody!==movement)state+='<div class="item-custody"><span class="item-state-label">Earlier movement evidence</span>'+await value(movement.text)+'</div>';
   if(custody.status==='holder'&&custody.holder&&typeof note.data.current_holder==='string'){
    const recorded=this.resolve(custody.holder,campaign),stored=this.resolve(note.data.current_holder,campaign);
    if(recorded&&stored&&recorded.path!==stored.path){
@@ -413,7 +428,7 @@ export class CorePreview {
   const labels:Record<string,string>={custody:'Custody movement',use:'Use',outcome:'Acquisition outcome',discovery:'Discovery',identification:'Identification',attunement:'Attunement',location:'Location',state:'State change',milestone:'Milestone',scene:'Related scene',other:'Other activity',active_powers:'Power change'};
   for(const g of groups){
    for(const r of g.rows)used.add(r);
-   const cat=labels[g.category]??fieldLabel(g.category);
+   const cat=g.row.record.action==='updated'&&g.row.record.custody==='holder_confirmed'?'Holder confirmation':labels[g.category]??fieldLabel(g.category);
    const title=sanitizeHtml(await value(g.row.record.title??g.row.record.action??cat),{allowedTags:[],allowedAttributes:{}}).replace(/\s+/g,' ').trim();
    cards.push('<details class="session-entry"><summary><span class="session-entry-step">'+g.row.date+'</span><span class="session-entry-title">'+cat+(title&&title.toLowerCase()!==cat.toLowerCase()?' · '+title:'')+'</span></summary><div class="session-entry-inner">'+(await Promise.all(g.rows.map(rowHtml))).join('')+'</div></details>');
   }

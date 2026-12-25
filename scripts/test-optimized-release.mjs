@@ -36,12 +36,35 @@ try{
  await page.locator('[data-wiki-favourite]').click();
  await page.goto(url+'saved.html');assert.equal(await page.locator('#wiki-favourites .web-route').first().textContent(),'Jarlaxle');
  await page.reload();assert.equal(await page.locator('#wiki-favourites .web-route').first().textContent(),'Jarlaxle');
- await page.goto(url+'sessions.html');assert.equal(await page.locator('.web-session:not([hidden])').count(),17);
+ await page.goto(url+'sessions.html');
+ const expectedSessions=Number(process.env.WIKI_EXPECTED_SESSIONS??'17');
+ assert.ok(Number.isInteger(expectedSessions)&&expectedSessions>0);
+ assert.equal(await page.locator('.web-session:not([hidden])').count(),expectedSessions);
+ if(process.env.WIKI_EXPECT_PC_TABS==='1'){
+  const nav=JSON.parse((await fs.readFile(path.join(root,'navigation-index.js'),'utf8')).split('=',2)[1].trim().replace(/;$/,''));
+  const profiles=nav.routes.filter(r=>r.kind==='player');assert.ok(profiles.length>0);
+  for(const pc of profiles){
+   assert.equal((await page.goto(url+pc.slug+'.html')).status(),200);
+   for(const tab of ['journals','timeline','relationships','backstory']){
+    await page.locator('#pc-tab-'+tab).click();assert.ok(await page.locator('#pc-panel-'+tab).isVisible(),pc.title+' '+tab);
+   }
+   await page.locator('#pc-tab-journals').click();
+   const p=page.locator('#pc-panel-journals'),recent=p.locator('.entity-section > .session-entry-list > details.session-entry'),older=p.locator('.journal-more details.session-entry');
+   assert.ok(await recent.count()<=5,pc.title);
+   if(await older.count()){
+    const show=p.locator('.journal-more > summary');assert.equal(await recent.count(),5);assert.equal(await older.filter({visible:true}).count(),0);
+    await show.click();assert.equal(await older.filter({visible:true}).count(),await older.count());
+    await show.click();assert.equal(await older.filter({visible:true}).count(),0);
+   }
+   await page.locator('#pc-tab-relationships').click();assert.ok(await page.getByText('Relationship web',{exact:true}).isVisible());
+  }
+ }
+
  await page.setViewportSize({width:412,height:915});
  for(const name of ['index.html','search.html','sessions.html','saved.html']){
   await page.goto(url+name);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
  }
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({decodedAssets:report.assets.length,unchangedText:true,search:'passed',saved:'passed',sessions:17,mobile:'passed',errors},null,2));
+ console.log(JSON.stringify({decodedAssets:report.assets.length,unchangedText:true,search:'passed',saved:'passed',sessions:expectedSessions,mobile:'passed',errors},null,2));
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 

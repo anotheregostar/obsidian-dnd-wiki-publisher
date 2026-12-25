@@ -44,3 +44,14 @@ test('private chapter preview fails closed on unknown body or explicit player ap
  files[chapterPath]=fm({...chapter.data,wiki:{visibility:'players',player:{title:'Chapter',slug:'chapter',fields:['summary'],body:true}}});
  await assert.rejects(build(vault,{audience:'players',notes:[chapterPath]}),/CORE_PLAYER_REVIEW_REQUIRED/);
 });
+
+test('chapter cover uses the projected image resolver and omits absent or denied art',async()=>{
+ const calls:unknown[]=[];
+ const ref='[[trollskull_mystery.webp]]';
+ const illustrated={...chapter,data:{...chapter.data,primary_image:ref}};
+ const context={...c,image:async(v:unknown)=>{calls.push(v);return '<img src="assets/approved.png" alt="Campaign illustration">'}};
+ const html=await renderChapter(illustrated,context,owners);
+ assert.deepEqual(calls,[ref]);assert.match(html,/class="entity-portrait chapter-cover"/);assert.match(html,/assets\/approved\.png/);
+ const denied=await renderChapter(illustrated,{...c,image:async()=>''},owners);assert.doesNotMatch(denied,/chapter-cover|approved\.png/);
+ assert.doesNotMatch(await renderChapter(chapter,context,owners),/chapter-cover/);assert.deepEqual(calls,[ref]);
+});

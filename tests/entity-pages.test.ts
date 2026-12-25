@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {stringify} from 'yaml';
 import sharp from 'sharp';
 import {extractLegacyBody} from '../src/core/legacy-body.js';
-import {renderLocation,type EntityPageContext} from '../src/renderers/entity-pages.js';
+import {renderCharacter,renderLocation,type EntityPageContext} from '../src/renderers/entity-pages.js';
 import {build} from '../src/core/build.js';
 import type {Metadata,ProjectedNote} from '../src/core/model.js';
 const base='1-Campaigns/Test/',date='2026-01-02',pc=base+'2 - The Party/Hero.md',location=base+'5 - Locations/Place.md',journal=base+'1 - Session Summaries/'+date+'/Player Summaries/Hero Summary - Test '+date+'.md',tracking=base+'1 - Session Summaries/'+date+'/Test '+date+' Session Tracking.md';
@@ -90,4 +90,13 @@ test('oversized map is bounded to a DM location preview without changing the ori
  assert.ok(out);const m=await sharp(a.files.get(out!)!).metadata();assert.ok(m.width!<=3200&&m.height!<=3200);assert.ok(d.some(x=>x.code==='MAP_PREVIEW_RESIZED'));assert.equal(hash(image),sha);
  await assert.rejects(new Assets(vault,[asset],'players',[]).image('Large.webp',n),/IMAGE_DECODE_FAILED/);
  await assert.rejects(new Assets(vault,[asset],'dm',[]).image('Large.webp',{...n,data:{type:'player'}}),/IMAGE_DECODE_FAILED/);
+});
+
+test('new schema PC portrait carousel keeps the primary and approved alternates in explicit order',async()=>{
+ const data={type:'player',campaign:'Test',primary_image:'primary.webp',alternate_images:[{label:'Tiefling portrait',image:'tiefling.webp'},{label:'Human illusion',image:'human.webp'},{label:'SECRET',image:'denied.webp'}]};
+ const hero:ProjectedNote={path:pc,data,title:'Hero',slug:'hero',body:'',assetApprovals:[]};
+ const c:EntityPageContext={nativeInfobox:true,value:async v=>String(v??''),image:async v=>v==='denied.webp'?'':'<img src="'+String(v)+'">',markdown:async v=>v,notes:[],resolve:()=>undefined,dateLink:()=>'',diagnostic:()=>{}};
+ const html=await renderCharacter(hero,c);assert.match(html,/wiki-carousel/);
+ assert.ok(html.indexOf('primary.webp')<html.indexOf('tiefling.webp')&&html.indexOf('tiefling.webp')<html.indexOf('human.webp'));
+ assert.doesNotMatch(html,/SECRET|denied\.webp/);
 });
