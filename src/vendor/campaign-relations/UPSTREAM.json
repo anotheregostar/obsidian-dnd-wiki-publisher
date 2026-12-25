@@ -1,0 +1,18 @@
+{
+  "plugin": "Campaign Relations Extended",
+  "installed_version": "0.1.44",
+  "bundle_sha256": "d2963ecba2e1eeb875bba2f609c22496803e261e19c0b9221035773dd1320a16",
+  "modules": {
+    "../../shared/record-policy": "004ea69b6585149a1d4387261dfe2a80c47fa46d92512d1e0e0f81f81b459a74",
+    "./identity": "9366ef828026b9e4d771cde66b883a8c477d96db87ff8b02e8333a520abacc58",
+    "./adapter": "0127cae790e0f39d70c4f5cac74c5960e25d86d0a246ad71700501abaa6481a8",
+    "./render": "80e8aad8739e36da118926298df93e94b6532add664949f571361491da1f29eb"
+  },
+  "adaptations": [
+    "relative record-policy require",
+    "preserve direction in relationship reducer",
+    "arrows for directional edges",
+    "accessible zoom buttons"
+  ],
+  "scope": "pure modules only; no Obsidian runtime/editing"
+}

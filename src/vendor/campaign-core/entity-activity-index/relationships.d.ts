@@ -1,0 +1,2 @@
+import type {CoreRow} from './engine.js';
+export function aggregate(rows:CoreRow[],options:{campaign:string;sourcePath:string;resolve:(ref:unknown)=>{path:string;basename:string}|undefined}):{counterpart:{path:string;basename:string};statusLabel:string;description:string;contributors?:CoreRow[];history:{date:string;interaction:string;change?:string[];locations?:string[];events?:string[];participants?:string[];notes?:string[];outcome?:string[]}[]}[];

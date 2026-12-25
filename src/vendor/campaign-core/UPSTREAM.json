@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/anotheregostar/Campaign-Plugins",
+  "commit": "98af04e612b0248a4d4e4a0843816ad2c6d516a6",
+  "version": "0.1.135",
+  "prefix": "source/campaign-core/reconstructed-target/modules/",
+  "sha256": {
+    "entity-activity-index/engine.js": "1f27796e5094d00ef2dea7cd295668f4bef1dba8fd9510cca3ed7d94a2a2b6a4",
+    "entity-activity-index/relationships.js": "b36ab9d6889898920c89c850f63734935c196531951a40be3c55ca60cfbd7128",
+    "shared/record-policy.js": "004ea69b6585149a1d4387261dfe2a80c47fa46d92512d1e0e0f81f81b459a74",
+    "shared/domain-presentation.js": "bf547025f756138b38c5f14129230fea3fa67342110d5579c8cfdc1522fdf1d4",
+    "entity-inline-editor/relationship-presentation.js": "437cd739e8ecd9d670b6abaee7880289be81838370c11dd6a19283eaa2a276a1"
+  }
+}

@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import {Assets} from '../src/core/assets.js';
+import {Resolver} from '../src/core/links.js';
+import {project} from '../src/core/visibility.js';
+import {coreAuthoredTail,coreBodyTail,structuralBody} from '../src/core/templates.js';
+import {eventMilestones} from '../src/renderers/event.js';
+import {renderSummary} from '../src/renderers/summary.js';
+import type {Diagnostic,Metadata,Note,ProjectedNote} from '../src/core/model.js';
+const root='1-Campaigns/Test/',date='2026-01-02';
+const n=(p:string,data:Metadata,body=''):Note=>({path:root+p,data:{campaign:'Test',...data},body});
+const p=(p:string,data:Metadata,body=''):ProjectedNote=>project(n(p,data,body),'dm',[])!;
+const fence=String.fromCharCode(96).repeat(3);
+test('private Core structural embed tolerates blank lines while strict public structural authorization remains unchanged',()=>{
+ const raw=n('7 - Events/Festival.md',{type:'event'},'\n'+fence+'meta-bind-embed\n\n[[Event Body]]\n\n'+fence+'\n<!-- INPUT[private authoring] -->\nAuthored tail');
+ assert.equal(structuralBody(raw),undefined);
+ assert.equal(coreAuthoredTail(coreBodyTail(raw)),'Authored tail');
+ assert.equal(coreBodyTail({...raw,body:fence+'meta-bind-embed\n[[Event Body]]\nINPUT[not allowed]\n'+fence}),undefined);
+ assert.equal(coreAuthoredTail('<!-- unclosed INPUT[kept]'),'<!-- unclosed INPUT[kept]');
+});
+test('private legacy timeline date maps retain exact saved date and narrative; malformed and public maps stay rejected',()=>{
+ const event=p('7 - Events/Festival.md',{type:'event',session_date:['2026-02-03'],timeline:[{'2026-01-02':'Explicit legacy milestone'},'2026-03-01: Next']});
+ assert.deepEqual(eventMilestones(event,()=>{},true),[{date:'2026-01-02',milestone:'Explicit legacy milestone'},{date:'2026-03-01',milestone:'Next'}]);
+ assert.throws(()=>eventMilestones(event,()=>{}),/INVALID_EVENT_TIMELINE/);
+ for(const timeline of [[{'2026-02-30':'Invalid'}],[{'2026-01-01':'One','2026-01-02':'Two'}],[{'2026-01-01T12:00':'Invalid timestamp'}]])assert.throws(()=>eventMilestones({...event,data:{...event.data,timeline}},()=>{},true),/INVALID_EVENT_TIMELINE/);
+});
+test('private party aliases resolve exact canonical actor only when all competing aliases are known actor helper notes',()=>{
+ const source=n('7 - Events/Event.md',{type:'event'}),primary=n('2 - The Party/Hero.md',{type:'player',aliases:['Hero Full']});
+ const helpers=[n('2 - The Party/Backstories/Hero/Hero - Copy.md',{type:'playerbu',aliases:['Hero Full']}),n('2 - The Party/Backstories/Hero/Character Sheet.md',{aliases:['Hero Full']}),n('2 - The Party/Character Embeds/Hero Test.md',{type:'playerembed',aliases:['Hero Full']})];
+ const resolver=(notes:Note[],hidden=false)=>new Resolver(notes,new Map(notes.filter(x=>!hidden||x!==primary).map(x=>[x.path,project(x,'dm',[])!])),[]);
+ const r=resolver([source,primary,...helpers]);
+ assert.equal(r.find('Hero Full',source.path,true)?.path,primary.path);
+ assert.throws(()=>r.find('Hero Full',source.path),/AMBIGUOUS_LINK/);
+ const unrelated=n('3 - NPC Summaries (Player Facing)/Other.md',{type:'npc',aliases:['Hero Full']});
+ assert.throws(()=>resolver([source,primary,...helpers,unrelated]).find('Hero Full',source.path,true),/AMBIGUOUS_LINK/);
+ assert.equal(resolver([source,primary,...helpers],true).find('Hero Full',source.path,true),undefined);
+ const exact=n('3 - NPC Summaries (Player Facing)/Hero Full.md',{type:'npc'});
+ assert.equal(resolver([source,primary,...helpers,exact]).find('Hero Full',source.path,true)?.path,exact.path);
+});
+test('legacy Summary template label is accepted only for canonical private receiver, explicit owner and recognized body layout',async()=>{
+ const base='1 - Session Summaries/'+date+'/Test '+date;
+ const block=(kind:string,config='')=>fence+kind+'\n'+config+'\n'+fence+'\n\n';
+ const body=block('session-dashboard','layout: grid\ntheme: auto\ncards: party, location, quests, discovery')+block('session-embed','view: timeline')+block('session-embed','view: highlights')+['mentions','locations','items','long_events','long_factions','long_quests','discoveries','decisions','mysteries','npc_interactions','player_actions'].map(s=>block('session-report','section: '+s)).join('')+block('session-player-highlights','summary: full\nquotes: true')+block('session-embed','view: handoff')+block('session-embed','view: mysteries');
+ const summary=p(base+' Session Summary.md',{type:'sessionsummary',template:'sessiontrackingtemplate',session_date:date,session_tracking_note:'[['+root+base+' Session Tracking]]'},body);
+ const read=async(s:string)=>s;
+ assert.equal(await renderSummary(summary,read,()=>{},true),body);
+ await assert.rejects(renderSummary(summary,read,()=>{}),/UNKNOWN_SUMMARY_TEMPLATE/);
+ await assert.rejects(renderSummary({...summary,body:body+block('dataviewjs','private code')},read,()=>{},true),/UNKNOWN_SUMMARY_TEMPLATE/);
+ await assert.rejects(renderSummary({...summary,data:{...summary.data,session_tracking_note:'[[wrong]]'}},read,()=>{},true),/UNKNOWN_SUMMARY_TEMPLATE/);
+});
+test('private canonical NPC portrait array and unique filename case correction, plus typed Quest asset folder selection',async()=>{
+ const blue=await sharp({create:{width:4,height:4,channels:3,background:'#0044aa'}}).png().toBuffer();
+ const red=await sharp({create:{width:4,height:4,channels:3,background:'#aa4400'}}).png().toBuffer();
+ const quest='z-Assets/Quests/route.png',location='z-Assets/Locations/route.png',npc='z-Assets/NPC Portraits/hero.png';
+ const files=new Map([[quest,blue],[location,red],[npc,red]]),reads:string[]=[];
+ const vault={list:async()=>[...files.keys()],read:async(p:string)=>{reads.push(p);return files.get(p)!;}};
+ const diag:Diagnostic[]=[];const a=new Assets(vault,[...files.keys()],'dm',diag);
+ assert.ok(await a.image([['Hero.png']],p('3 - NPC Summaries (Player Facing)/Hero.md',{type:'npc'})));
+ const q=p('4 - Quests/Route.md',{type:'quest'});
+ assert.ok(await a.image('[[route.png]]',q));assert.deepEqual(reads,[npc,quest]);
+ assert.ok(diag.some(x=>x.code==='CORE_QUEST_ASSET_FOLDER_MATCH'));assert.ok(diag.some(x=>x.code==='CORE_NPC_ASSET_CASE_MATCH'));
+ const strict=new Assets(vault,[...files.keys()],'players',[]);
+ await assert.rejects(strict.image('[[route.png]]',q),/AMBIGUOUS_ASSET/);
+ await assert.rejects(strict.image([['Hero.png']],p('3 - NPC Summaries (Player Facing)/Hero.md',{type:'npc'})),/INVALID_IMAGE_REFERENCE/);
+ await assert.rejects(a.image([['hero.png','other.png']],p('3 - NPC Summaries (Player Facing)/Hero.md',{type:'npc'})),/INVALID_IMAGE_REFERENCE/);
+});
+test('DM event title is cleaned only for an exact self-reference, not another target or public title',()=>{
+ assert.equal(p('7 - Events/Festival.md',{type:'event',title:'[[Festival|Festival celebration]]'}).title,'Festival celebration');
+ assert.equal(p('7 - Events/Festival.md',{type:'event',title:'[[Some other event]]'}).title,'[[Some other event]]');
+});

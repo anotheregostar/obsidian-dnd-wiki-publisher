@@ -1,0 +1,19 @@
+.publisher-content{overflow-wrap:anywhere}
+.callout{background:#222b3b;color:#b3d8ff;padding:1rem;border-radius:8px;margin:1rem 0;overflow:auto}
+.callout[data-callout="plain-cyan"]{background:#16333a;color:#80e9ff}
+.callout[data-callout="plain-green"]{background:#18382c;color:#a5ffd6}
+.callout[data-callout="plain-yellow"]{background:#463d1a;color:#fff8b3}
+.infobox{float:right;width:32%;margin:0 0 1rem 1.5rem;padding:1rem;border:1px solid #666}
+article table{border-collapse:collapse;width:100%}
+article td,article th{padding:.5rem;border:1px solid #666}
+@media(max-width:750px){.infobox{float:none;width:auto;margin:0}article table{display:block;overflow:auto}}
+
+
+.callout[data-callout="plain-dark-cyan"]{background:#16333a;color:#80e9ff}
+/* Keep infobox tables readable inside the narrow desktop column. */
+.infobox table{display:table;table-layout:fixed;width:100%}
+.infobox th{width:38%}
+.infobox td,.infobox th{overflow-wrap:anywhere;white-space:normal}
+.infobox ul{padding-left:1.1rem}
+.infobox .table-container>table{margin:0;padding:0}
+.infobox .table-container>table th,.infobox .table-container>table td{min-width:0}

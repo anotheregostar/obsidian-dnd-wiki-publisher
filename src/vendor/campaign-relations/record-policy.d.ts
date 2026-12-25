@@ -1,0 +1,1 @@
+declare const policy:{isHidden(value:unknown):boolean};export = policy;

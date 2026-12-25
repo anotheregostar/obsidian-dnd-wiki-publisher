@@ -1,0 +1,9 @@
+{
+  "id": "dnd-wiki-publisher",
+  "name": "DnD Wiki Publisher",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Local, read-only, audience-filtered campaign exports. Development preview; no publishing.",
+  "author": "anotheregostar",
+  "isDesktopOnly": true
+}

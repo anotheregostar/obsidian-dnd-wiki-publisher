@@ -1,0 +1,3 @@
+import type {GraphNode,GraphEdge} from '../../ui/relationship-data.js';
+declare const renderer:{renderNetwork(host:HTMLElement,graph:{nodes:GraphNode[];edges:GraphEdge[]},options:{focusId:string;scope:string;depth:number;maxNodes:number;height:string;crossLinks:boolean;onSelectNode:(node:GraphNode)=>void;onSelectEdge:(edge:GraphEdge)=>void;onOpenNode:(node:GraphNode)=>void}):{nodes:GraphNode[];edges:GraphEdge[];hiddenCrossLinks?:number;availableEdges?:number;selectNode?(id:string):void;selectEdge?(edge:GraphEdge):boolean;resetView?():void;destroy?():void};toColor(type:string):string;typeLabel(type:string):string};
+export = renderer;

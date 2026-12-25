@@ -1,0 +1,37 @@
+import sharp from 'sharp';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { stringify } from 'yaml';
+import { build } from '../src/core/build.js';
+import { FileVault, writeFresh } from '../src/adapters/filesystem.js';
+import { hash } from '../src/core/assets.js';
+import { type VaultReader } from '../src/core/model.js';
+const root=process.argv[2],scope=process.argv.slice(3);
+if(!root||scope.length<2)throw new Error('Supply a vault and at least two NPC relative paths');
+const observed=new Map<string,string>();
+class ObservedVault extends FileVault {override async read(p:string){const bytes=await super.read(p);observed.set(p,hash(bytes));return bytes;}}
+const vault=new ObservedVault(root);
+const dm=await build(vault,{audience:'dm',notes:scope,assetRoots:['z-Assets']});
+assert.equal(dm.pages,scope.length);assert.ok([...dm.files.keys()].some(p=>p.startsWith('assets/')));
+const players=await build(vault,{audience:'players',notes:scope,assetRoots:['z-Assets']});assert.equal(players.pages,0);
+const second=await build(vault,{audience:'dm',notes:scope,assetRoots:['z-Assets']});assert.deepEqual(dm.files,second.files);
+const base=await fs.mkdtemp(path.resolve('.local/smoke-'));
+await writeFresh(root,path.join(base,'dm'),dm.files);await writeFresh(root,path.join(base,'players'),players.files);
+const templatePaths=(await vault.list()).filter(p=>p.endsWith('/NPC Body.md'));
+const template=await vault.read(templatePaths[0]);
+const approvedPixel=await sharp({create:{width:2,height:2,channels:3,background:'blue'}}).png().toBuffer();
+const privatePixel=await sharp({create:{width:2,height:2,channels:3,background:'red'}}).png().toBuffer();
+const syntheticPath='1-Campaigns/Fixture/PrivateIdentity.md';
+const text='---\n'+stringify({type:'npc',template:'npctemplate',name:'IDENTITY_SENTINEL',summary:'Approved synthetic summary',primary_image:'[[approved.png]]',alternate_images:[{image:'[[SECRET_IMAGE.png]]',label:'CAPTION_SENTINEL',description:'DESCRIPTION_SENTINEL'}],motivations:'MOTIVE_SENTINEL',npc_relationships:{Secret:'RELATIONSHIP_SENTINEL'},revealed_secrets:{shared_personal:['SECRET_SENTINEL']},wiki:{visibility:'players',hidden_fields:['motivations'],player:{title:'Test Scholar',slug:'test-scholar',fields:['summary','motivations','primary_image','alternate_images'],body:false,assets:[{path:'z-Assets/approved.png',sha256:hash(approvedPixel)}]}}})+'---\n```meta-bind-embed\n[[NPC Body]]\n```\n';
+const memory=new Map([[syntheticPath,new TextEncoder().encode(text)],[templatePaths[0],template]]);
+memory.set('z-Assets/approved.png',approvedPixel);memory.set('z-Assets/SECRET_IMAGE.png',privatePixel);
+const fixture:VaultReader={list:async()=>[...memory.keys()],read:async p=>memory.get(p)!};
+const safe=await build(fixture,{audience:'players',notes:[syntheticPath]});assert.equal(safe.pages,1);
+for(const [p,b] of safe.files)assert.doesNotMatch(p+Buffer.from(b).toString('utf8'),/SENTINEL|PrivateIdentity|SECRET_IMAGE/);
+assert.match([...safe.files.values()].map(v=>Buffer.from(v).toString('utf8')).join(''),/Approved synthetic summary/);
+await writeFresh(root,path.join(base,'synthetic-player'),safe.files);
+for(const [p,h] of observed)assert.equal(hash(await new FileVault(root).read(p)),h);
+await fs.writeFile('.local/latest-smoke.json',JSON.stringify({output:base,dmPages:dm.pages,dmFiles:dm.files.size,realPlayerPages:players.pages,syntheticPlayerPages:safe.pages,unchangedReadFiles:observed.size,deterministic:true,diagnostics:[...new Set(dm.diagnostics.map(d=>d.code))]},null,2));
+console.log(JSON.stringify({dmPages:dm.pages,dmFiles:dm.files.size,realPlayerPages:players.pages,syntheticPlayerPages:safe.pages,unchangedReadFiles:observed.size,deterministic:true,diagnostics:[...new Set(dm.diagnostics.map(d=>d.code))]}));
+

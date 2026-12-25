@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.local/
+outputs/
+coverage/
+*.tsbuildinfo
+.env*
+
+baseline-source/

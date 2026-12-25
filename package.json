@@ -1,0 +1,35 @@
+{
+  "name": "obsidian-dnd-wiki-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "markdown-it": "15.0.2",
+    "sanitize-html": "2.18.0",
+    "sharp": "0.35.5",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "26.6.5",
+    "@types/sanitize-html": "2.16.2",
+    "esbuild": "0.28.2",
+    "obsidian": "1.14.4",
+    "playwright": "1.64.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "export": "tsx cli/main.ts",
+    "build": "node scripts/build-plugin.mjs",
+    "test:browser": "tsx scripts/test-browser.ts",
+    "preview:local": "node scripts/serve-preview.mjs",
+    "quartz:setup": "tsx scripts/setup-quartz.ts",
+    "test:quartz": "tsx scripts/test-quartz.ts"
+  }
+}

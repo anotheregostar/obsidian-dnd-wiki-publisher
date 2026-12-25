@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/jackyzha0/quartz",
+  "version": "4.5.2",
+  "ref": "v4.5.2",
+  "commit": "4923affa7722dfc751f1074348e6dad214fe0c08",
+  "status": "Local filtered-only integration tested; deployment disabled",
+  "inputContract": "Generated approved title/HTML envelopes and normalized reachable assets only; never the source vault."
+}
