@@ -11,8 +11,14 @@
   "ui": {
     "recentJournals": 5,
     "pcTimeline": "scene-first",
-    "locationHistory": "typed-encounters-and-discoveries"
+    "locationHistory": "typed-encounters-and-discoveries",
+    "eventHistory": "scene-first-role-groups",
+    "questHistory": "typed-objectives-rewards-activity",
+    "npcHistory": "native-scene-and-roles",
+    "npcRelationshipGraph": "one-hop-default",
+    "itemHistory": "typed-activity-and-references",
+    "factionHistory": "typed-activity-and-roles"
   },
-  "uiUpdatedAt": "2026-12-25T22:31:31.306928+00:00",
-  "rendererCommit": "fb1d3d1ef0a046dc061bc7c03c65de37add8f247"
+  "uiUpdatedAt": "2026-12-25T22:51:58.257384+00:00",
+  "rendererCommit": "b9fa2288ff6ab416f049abfc9474e62eaef1fac8"
 }
