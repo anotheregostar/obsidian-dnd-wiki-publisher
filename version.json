@@ -9,7 +9,10 @@
   "renderSnapshotSha256": "324e2f398a2408a358f105f82391295f7d828b6fb0548bbac9c2629e46bb995c",
   "builtAt": "2026-12-25T21:26:04.680565+00:00",
   "ui": {
-    "recentJournals": 5
+    "recentJournals": 5,
+    "pcTimeline": "scene-first",
+    "locationHistory": "typed-encounters-and-discoveries"
   },
-  "uiUpdatedAt": "2026-12-25T21:35:45.694Z"
+  "uiUpdatedAt": "2026-12-25T22:31:31.306928+00:00",
+  "rendererCommit": "fb1d3d1ef0a046dc061bc7c03c65de37add8f247"
 }
