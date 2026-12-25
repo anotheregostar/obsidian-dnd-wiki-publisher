@@ -26,7 +26,8 @@ export async function renderIncomingPCRelationships(note:ProjectedNote,c:EntityP
  return cards?'<section class="entity-section pc-incoming-section"><h2>Relationships toward this character</h2><p>Directional records: the other character’s recorded status, not an inferred reciprocal status.</p><div class="session-entry-list">'+cards+'</div></section>':'';
 }
 export async function renderPCTabsPreview(note:ProjectedNote,c:EntityPageContext,core:CorePreview,vault:VaultReader,renderer:Renderer){
- const {timeline,relationships}=await core.profileHistoryParts(note,'character',c.value,true);
+ const {relationships}=await core.profileHistoryParts(note,'character',c.value,true,true);
+ const timeline=await core.pcSceneTimeline(note,c);
  const ref=array(note.data.backstory_note);
  let backstory=empty('No linked backstory has been selected.');
  if(ref.length===1&&typeof ref[0]==='string'){

@@ -92,7 +92,7 @@ export class Renderer {
       if(type==='location'){
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');
         const context=this.entityContext(note,next);
-        return await renderLocation(note,tail??'',context)+await this.core.profileHistory(note,'location',context.value);
+        return await renderLocation(note,tail??'',context,await this.core.locationHistory(note,context));
       }
       if(type==='npc'&&coreBody){
         const context=this.entityContext(note,next);

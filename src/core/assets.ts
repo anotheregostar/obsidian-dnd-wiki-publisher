@@ -36,6 +36,11 @@ export class Assets {
       if(folded.length>1)fail('AMBIGUOUS_ASSET');
       if(folded.length===1){candidates=folded;this.diagnostics.push({code:'CORE_NPC_ASSET_CASE_MATCH',severity:'warning'});}
     }
+    if(!candidates.length&&this.audience==='dm'&&String(note.data.type).toLowerCase()==='location'&&note.path.split('/')[2]==='5 - Locations'&&!ref.includes('/')){
+      const folded=this.paths.filter(p=>p.startsWith('z-Assets/Locations/')&&p.slice('z-Assets/Locations/'.length).toLowerCase()===ref.toLowerCase());
+      if(folded.length>1)fail('AMBIGUOUS_ASSET');
+      if(folded.length===1){candidates=folded;this.diagnostics.push({code:'CORE_LOCATION_ASSET_CASE_MATCH',severity:'warning'});}
+    }
     const source = candidates[0];
     if (!source) { this.diagnostics.push({code:'MISSING_ASSET',severity:'warning'}); return null; }
     const approval = note.assetApprovals.find(a => a.path === source);

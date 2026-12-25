@@ -143,7 +143,7 @@ export async function renderItem(note:ProjectedNote,tail:string,c:EntityPageCont
  html+=await authored(tail,c,'Additional authored item notes');
  return html;
 }
-export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPageContext){
+export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPageContext,projectedHistory?:string){
  const d=note.data;
  const details=await fields(d,[['Status','status'],['Terrain','terrain_type'],['Climate','climate'],['Size / scope','size_scope'],['Type','location_type'],['Subtype','location_subtype'],['Region','region'],['Within','location_container'],['Population','population'],['Ruling power','ruling_power'],['Dominant inhabitants','dominant_inhabitants'],['Known factions','known_factions'],['Primary factions','primary_factions'],['Resources','key_resources']],c);
  const image=await renderCarousel(note,c);let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):profile(image,details);
@@ -152,14 +152,17 @@ export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPage
   const v=d[key];if(!nonempty(v))continue;
   const fingerprint=JSON.stringify(v);if(seen.has(fingerprint))continue;seen.add(fingerprint);html+=section(label,await c.value(v));
  }
- html+=section('Physical description',nonempty(d.physical_description)?await c.value(d.physical_description):'');
- html+=section('History and lore',nonempty(d.history_lore)?await c.value(d.history_lore):'');
+ const description=record(d.physical_description)?d.physical_description:undefined;
+ if(description){let features='';for(const [label,key] of [['Sensory details','sensory_details'],['Points of interest','points_of_interest']])if(nonempty(description[key]))features+='<h3>'+label+'</h3>'+await c.value(description[key]);html+=section('Physical Features',features);}else if(nonempty(d.physical_description))html+=section('Physical Features',await c.value(d.physical_description));
+ const lore=record(d.history_lore)?d.history_lore:undefined;
+ if(lore){let content='';for(const [label,key] of [['Established Background','known_history'],['Rumors and Legends','rumors_legends'],['Recorded local context','current_events']])if(nonempty(lore[key]))content+='<h3>'+label+'</h3>'+await c.value(lore[key]);html+=section('History &amp; Lore',content);}else if(nonempty(d.history_lore))html+=section('History &amp; Lore',await c.value(d.history_lore));
  const sub=await fields(d,[['Sub-locations','sub_locations'],['Notable locations','notable_locations'],['Notable NPCs','notable_npcs'],['Notable items','notable_items'],['Notable events','notable_events'],...relatedKeys],c);
  if(!c.nativeInfobox&&sub)html+=section('Related campaign notes','<div class="entity-link-grid">'+sub+'</div>');
  const historical:[string,string][]=[['Encounters and events','encounters_events'],['Player discoveries','player_discoveries'],['Stored discovery records','eai_discoveries'],['Stored encounter records','eai_encounters'],['Stored timeline','timeline']];
  let legacy='';
- for(const [label,key] of pairs(d,historical))legacy+='<details class="session-entry"><summary><span class="session-entry-title">'+label+'</span></summary><div class="session-entry-inner">'+await c.value(d[key])+'</div></details>';
+ if(projectedHistory===undefined)for(const [label,key] of pairs(d,historical))legacy+='<details class="session-entry"><summary><span class="session-entry-title">'+label+'</span></summary><div class="session-entry-inner">'+await c.value(d[key])+'</div></details>';
  if(legacy)html+=section('Stored history and discoveries','<div class="session-entry-list">'+legacy+'</div>');
+ if(projectedHistory!==undefined)html+=projectedHistory;
  html+=await authored(tail,c,'Additional authored location notes');
  return html;
 }

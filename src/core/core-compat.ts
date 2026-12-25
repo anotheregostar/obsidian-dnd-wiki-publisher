@@ -4,6 +4,9 @@ import engine, {type CoreIndex,type CoreRow} from '../vendor/campaign-core/entit
 import relationships from '../vendor/campaign-core/entity-activity-index/relationships.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
 import {parseNote} from './parse.js';
+import {projectPCScenes,renderPCSceneTimeline} from './pc-timeline.js';
+import {projectLocationHistory,renderLocationHistory} from './location-history.js';
+import type {EntityPageContext} from '../renderers/entity-pages.js';
 import {array,record,fail,type Diagnostic,type Metadata,type Note,type ProjectedNote,type VaultReader} from './model.js';
 import {isDmSummary,isPlayerJournal} from './summaries.js';
 import {renderDmBlock} from '../renderers/dm-ledger.js';
@@ -37,7 +40,7 @@ const displayKeys=['entity','location','character','npc','quest','item','title',
 const fieldLabel=(s:string)=>s.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
 export function dynamicFence(name:string):boolean {return /^(?:session-|entity-|campaign-)/i.test(name);}
 export class CorePreview {
- private constructor(readonly index:CoreIndex,readonly owners:Map<string,Note>,readonly paths:string[],readonly diagnostics:Diagnostic[],readonly journalActors:Set<string>){}
+ private constructor(readonly index:CoreIndex,readonly owners:Map<string,Note>,readonly paths:string[],readonly diagnostics:Diagnostic[],readonly journalActors:Set<string>,readonly historicalOwners:Map<string,Note>){}
  static async load(vault:VaultReader,paths:string[],notes:ProjectedNote[],diagnostics:Diagnostic[]):Promise<CorePreview>{
   const campaigns=new Set(notes.map(campaignOf).filter(Boolean).map(s=>s.toLowerCase()));
   const candidates=new Map<string,Note[]>();
@@ -59,7 +62,11 @@ export class CorePreview {
   }
   const index=buildIndex([...owners.values()].map(n=>({path:n.path,frontmatter:n.data})));
   if(index.warnings.length)diagnostics.push({code:'CORE_INDEX_REPORTED_WARNINGS',severity:'warning'});
-  return new CorePreview(index,owners,paths,diagnostics,new Set(notes.filter(n=>['player','pc'].includes(String(n.data.type).toLowerCase())&&n.path.split('/')[1]===campaignOf(n)&&n.path.split('/')[2]==='2 - The Party'&&!isHidden(n.data)).map(n=>n.path)));
+  const historicalOwners=new Map<string,Note>();
+  for(const p of paths){const m=/^1-Campaigns\/([^/]+)\/9 - Historical Records\/(\1) (\d{4}-\d{2}-\d{2}) Historical Record\.md$/.exec(p);if(!m||!campaigns.has(m[1].toLowerCase()))continue;
+   try{const n=parseNote(p,new TextDecoder().decode(await vault.read(p)));if(n.data.type!=='sessiontracking'||n.data.campaign!==m[1]||n.data.session_date!==m[3]||![undefined,1].includes(n.data.note_schema_version as number|undefined)||isHidden(n.data)||n.data.wiki&&(!record(n.data.wiki)||n.data.wiki.visibility==='hidden'))continue;historicalOwners.set(p,n);}catch{diagnostics.push({code:'CORE_HISTORICAL_OWNER_INVALID',severity:'warning'});}
+  }
+  return new CorePreview(index,owners,paths,diagnostics,new Set(notes.filter(n=>['player','pc'].includes(String(n.data.type).toLowerCase())&&n.path.split('/')[1]===campaignOf(n)&&n.path.split('/')[2]==='2 - The Party'&&!isHidden(n.data)).map(n=>n.path)),historicalOwners);
  }
  private resolve(ref:unknown,campaign:string):{path:string;basename:string}|undefined{
   if(typeof ref!=='string'||!ref.trim())return undefined;
@@ -217,15 +224,17 @@ export class CorePreview {
  private async fields(data:Metadata,keys:string[],value:(v:unknown)=>Promise<string>){
   return (await Promise.all(texts(data,keys).map(async ([k,v])=>'<div><strong>'+fieldLabel(k)+':</strong> '+await value(v)+'</div>'))).join('');
  }
+ async locationHistory(note:ProjectedNote,c:EntityPageContext){return renderLocationHistory(projectLocationHistory(note,this.owners.values(),c.notes),c);}
+ async pcSceneTimeline(note:ProjectedNote,c:EntityPageContext){return renderPCSceneTimeline(projectPCScenes(note,this.owners.values(),this.historicalOwners.values(),c.notes),c);}
  async profileHistory(note:ProjectedNote,kind:'character'|'location',value:(v:unknown)=>Promise<string>):Promise<string>{
   const parts=await this.profileHistoryParts(note,kind,value);return parts.timeline+parts.relationships;
  }
- async profileHistoryParts(note:ProjectedNote,kind:'character'|'location',value:(v:unknown)=>Promise<string>,groupDates=false):Promise<{timeline:string;relationships:string}>{
+ async profileHistoryParts(note:ProjectedNote,kind:'character'|'location',value:(v:unknown)=>Promise<string>,groupDates=false,relationshipsOnly=false):Promise<{timeline:string;relationships:string}>{
   this.warning('CORE_HISTORY_PREVIEW_NOT_PARITY_CERTIFIED');
   const fields=kind==='character'
    ?new Set(['character_arcs','player_spotlights','timeline_beats','session_entity_mentions','entity_details','npc_relationships','inventory_log','quest_progress','entity_activity','highlights','decisions'])
    :new Set(['timeline_beats','session_location_descriptions','session_entity_mentions','entity_details','entity_activity','highlights','quest_progress','inventory_log','decisions']);
-  const rows=this.scopedRows(note).filter(r=>fields.has(r.field));
+  const rows=relationshipsOnly?[]:this.scopedRows(note).filter(r=>fields.has(r.field));
   const moreKeys=[...displayKeys,'scene_type','category','activity_kind','known_goal','prior_state','short_summary','location_description','outcome','to_holder','from_holder','related_quests','related_factions','related_npcs','related_pcs','related_locations','related_items'];
   let html='';
   if(rows.length){
