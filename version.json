@@ -7,5 +7,9 @@
   "latestWaterdeepSession": "2026-11-21",
   "audience": "public-rendered-vault",
   "renderSnapshotSha256": "324e2f398a2408a358f105f82391295f7d828b6fb0548bbac9c2629e46bb995c",
-  "builtAt": "2026-12-25T21:26:04.680565+00:00"
+  "builtAt": "2026-12-25T21:26:04.680565+00:00",
+  "ui": {
+    "recentJournals": 5
+  },
+  "uiUpdatedAt": "2026-12-25T21:35:45.694Z"
 }
