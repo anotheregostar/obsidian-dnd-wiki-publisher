@@ -1,6 +1,6 @@
 import {array,record,type Metadata,type ProjectedNote} from '../core/model.js';
 import {formatDate,linkTarget} from '../core/chronology.js';
-import {npcNarrative,type NpcModel,type NpcEventGroup} from '../core/npc-projection.js';
+import {npcNarrative,npcTextIdentity,type NpcModel,type NpcEventGroup} from '../core/npc-projection.js';
 import type {CoreRow} from '../vendor/campaign-core/entity-activity-index/engine.js';
 import type {EntityPageContext} from './entity-pages.js';
 import {renderCarousel} from '../ui/carousel.js';
@@ -22,14 +22,28 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
  const fields=async(obj:Metadata,pairs:[string,string][])=>'<div class="entity-detail-grid">'+(await Promise.all(pairs.map(([label,key])=>field(label,obj[key])))).join('')+'</div>';
  const dateLink=(date:string)=>{const n=c.notes.find(n=>n.data.campaign===d.campaign&&n.data.session_date===date&&String(n.data.type).toLowerCase()==='sessionsummary'&&n.path==='1-Campaigns/'+d.campaign+'/1 - Session Summaries/'+date+'/'+d.campaign+' '+date+' Session Summary.md');return n?c.dateLink(n,formatDate(date)):esc(formatDate(date));};
  const source=(r:CoreRow)=>{const ref=/(?:#|:)(L\d+(?:-L?\d+)?)$/i.exec(String(r.record.transcript_reference??''));return ref?'<p class="journal-quote-context">Recorded transcript reference: '+esc(ref[1])+'</p>':'';};
- const rowText=async(r:CoreRow)=>{
-  const main=npcNarrative(r.record),seen=new Set<string>(main?[main]:[]);
-  let html=main?await c.value(main):'';
-  for(const [label,key] of [['Summary','summary'],['Recorded detail','text'],['Description','description'],['Interaction','interaction'],['Details','details'],['Recorded role','role'],['Development','development'],['Update','update'],['Outcome','outcome'],['Relationship change','relationship_change'],['Relationship status','relationship_status'],['Relationship description','relationship_description'],['Explicit location','location'],['Other locations','locations'],['Recorded participants','participants'],['Related event','related_event'],['Related events','related_events'],['Related quests','related_quests']]){
-   const v=r.record[key];if(!known(v)||typeof v==='string'&&seen.has(v))continue;if(typeof v==='string')seen.add(v);html+=await fact(label,v);
-  }
-  return html+source(r);
+ const detailKeys=[['Summary','summary'],['Recorded detail','text'],['Description','description'],['Interaction','interaction'],['Details','details'],['Recorded role','role'],['Development','development'],['Update','update'],['Outcome','outcome'],['Outcome','immediate_outcome'],['Relationship change','relationship_change'],['Relationship changes','relationship_changes'],['Relationship change','change'],['Relationship status','relationship_status'],['Relationship description','relationship_description'],['Explicit location','location'],['Other locations','locations'],['Recorded participants','participants'],['Characters','characters'],['Related event','related_event'],['Related events','related_events'],['Related quests','related_quests']];
+ const values=(v:unknown):unknown[]=>Array.isArray(v)?v.flatMap(values):known(v)?[v]:[];
+ const keyOf=(v:unknown)=>npcTextIdentity(v)||(record(v)?JSON.stringify(v):typeof v==='number'||typeof v==='boolean'?String(v):'');
+ const newValues=(v:unknown,seen:Set<string>)=>{
+  const distinct=values(v).filter(x=>{const key=keyOf(x);if(!key||seen.has(key))return false;seen.add(key);return true;});
+  return Array.isArray(v)?distinct:distinct[0];
  };
+ const rowText=async(r:CoreRow,seen=new Set<string>())=>{
+  const main=npcNarrative(r.record),fresh=newValues(main,seen);
+  let html=known(fresh)?await c.value(fresh):'';
+  for(const [label,key] of detailKeys){
+   const v=newValues(r.record[key],seen);if(known(v))html+=await fact(label,v);
+  }
+  return html?html+source(r):'';
+ };
+ const archiveFacts=async(fields:[string,unknown][],seen:Set<string>)=>
+  (await Promise.all(fields.map(async([label,value])=>fact(label,newValues(value,seen))))).join('');
+ // Canonical event/date account coverage for comparing retained native authoring
+ // stores, not a global prose filter across unrelated events or sessions.
+ const represented=new Map<string,Set<string>>();
+ const representedDay=(path:string,date:string)=>{const key=path+'|'+date;let v=represented.get(key);if(!v){v=new Set();represented.set(key,v);}return v;};
+
  const image=await renderCarousel(note,c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):'<section class="entity-profile">'+(image?'<div class="entity-portrait">'+image+'</div>':'')+'<div class="npc-profile-details">'+await fields(d,[['Race','race'],['Class','class'],['Age','age'],['Gender','gender'],['Status','status'],['Alignment','alignment'],['Titles','titles'],['Affiliations','affiliations'],['Description','description_summary']])+'</div></section>';
  if(!c.nativeInfobox&&!image&&known(d.primary_image))html+=empty('Illustration unavailable in this preview.');
@@ -52,7 +66,7 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
   for(const {scene:s,actorRows,explicitParticipant} of day.entries){
    const r=s.record;
    const role=actorRows.filter(x=>npcNarrative(x.record));
-   let text='<p class="npc-source-label">'+(explicitParticipant?'Recorded scene participant':actorRows.length?'Explicitly linked actor account':'Related character reference')+'</p>';
+   let text='<p class="npc-source-label">'+(explicitParticipant?'Recorded scene participant':'Explicitly linked actor account')+'</p>';
    text+='<div class="npc-scene-context"><strong>Scene context</strong>'+await c.value(r.summary??r.description)+await fact('Location',r.location)+await fact('Other recorded participants',array(r.participants).filter(v=>{const ref=typeof v==='string'?c.resolve(linkTarget(v)):undefined;return ref?.path!==note.path;}))+await fact('Linked events',r.related_events??r.related_event)+await fact('Related quests',r.related_quests)+'</div>';
    if(role.length){text+='<div class="npc-personal-role"><strong>NPC-specific recorded accounts</strong>';for(const a of role)text+='<div class="faction-account">'+await rowText(a)+'</div>';text+='</div>';}
    text+=source(s);
@@ -66,16 +80,22 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
   for(const day of g.dates){
    const primary=day.accounts.filter(r=>r.field==='entity_details'&&String(r.record.section).toLowerCase()==='event');
    const main=primary.length?primary:day.accounts;
-   const seen=new Set<string>();let prose='',other='';
+   const seen=representedDay(g.target.path,day.date);let prose='',other='';
    for(const r of [...main,...day.accounts.filter(r=>!main.includes(r))]){
-    const key=npcNarrative(r.record);if(seen.has(key))continue;seen.add(key);
-    const x='<div class="faction-account">'+await rowText(r)+'</div>';
+    const content=await rowText(r,seen);if(!content)continue;
+    const x='<div class="faction-account">'+content+'</div>';
     if(main.includes(r))prose+=x;else other+=x;
    }
    const sceneRefs=day.scenes.map(r=>r.record.title).filter(known);
    days+='<div class="npc-event-day"><p class="npc-source-label">'+dateLink(day.date)+'</p>'+prose+(other?fold('Additional dated accounts',other):'')+(sceneRefs.length?await fact('Associated scenes (context only)',sceneRefs):'')+'</div>';
   }
-  if(g.archive.length)days+=fold('Earlier descriptions (date not recorded)',(await Promise.all(g.archive.map(rowText))).join(''));
+  if(g.archive.length){
+   const knownValues=new Set(g.dates.flatMap(d=>[...representedDay(g.target.path,d.date)]));
+   const archive=representedDay(g.target.path,'');
+   for(const v of knownValues)archive.add(v);
+   let earlier='';for(const r of g.archive){const content=await rowText(r,archive);if(content)earlier+='<div class="faction-account">'+content+'</div>';}
+   if(earlier)days+=fold('Earlier descriptions (date not recorded)',earlier);
+  }
   return fold(c.dateLink(g.target,g.target.title)+' <span class="chapter-count">'+g.dates.length+' sessions</span>',days,'npc-event-card');
  };
  html+=section('Events and interactions',m.events.length?'<div class="session-entry-list">'+(await Promise.all(m.events.map(eventGroup))).join('')+'</div>':empty('No dated NPC-specific event account recorded. Scene context is listed separately.'));
@@ -106,16 +126,64 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
   for(const x of m.unresolvedManual)unresolved+='<div class="faction-account"><strong>'+esc(x.target)+'</strong>'+await fact('Stored status',x.data.status)+await fact('Stored relationship',x.data.relationship)+await fact('Stored notes',x.data.notes)+await fact('Stored interactions',x.data.interactions)+'</div>';
   rel+=fold('Unresolved stored relationships (review)',unresolved);
  }
- html+=section('Relationships',rel||empty('No visible directional or stored relationship records.'));
- const additional=async(rows:CoreRow[])=>{let result='';for(const r of rows)result+=fold(esc(r.date)+' · '+esc(r.record.title??r.record.section??r.field),await rowText(r));return result;};
+ html+=section('Relationships','<div class="npc-native-relationships">'+(rel||empty('No visible directional or stored relationship records.'))+'</div>');
+ const humanLabel=(v:unknown)=>String(v??'Recorded account').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+ const additional=async(rows:CoreRow[])=>{let result='';for(const r of rows){const content=await rowText(r);if(content)result+=fold(esc(r.date)+' · '+esc(r.record.title??humanLabel(r.record.section??r.field)),content);}return result;};
  if(m.direct.length||m.references.length)html+=section('Other recorded activity and references',(m.direct.length?fold('Other explicitly recorded NPC activity ('+m.direct.length+')',await additional(m.direct)):'')+(m.references.length?fold('Recorded mentions ('+m.references.length+')',await additional(m.references)):''));
  let storedHistory='';
- if(record(d.npc_events))for(const [key,x] of Object.entries(d.npc_events))if(record(x)&&policy.isPublicRecord(x))storedHistory+=fold(await c.value(key),await fact('Stored narrative',x.summary)+await fact('Locations',x.locations)+await fact('Characters',x.characters)+await fact('Outcome',x.outcome)+await fact('Relationship changes',x.relationship_changes));
- for(const x of npcTimeline(note,c.notes))storedHistory+=fold(esc(x.formattedDate)+' · '+c.dateLink(x.page,x.page.title),await c.value(x.activity));
- if(m.archived.length){let archive='';for(const r of m.archived)archive+=fold(esc(r.record.title??r.record.section??'Earlier recorded account'),await rowText(r));storedHistory+=fold('Tracking archive (date unknown)',archive);}
+ if(record(d.npc_events))for(const [key,x] of Object.entries(d.npc_events))if(record(x)&&policy.isPublicRecord(x)){
+  const target=c.resolve(linkTarget(key)),scope=target?target.path:key;
+  const seen=representedDay(scope,'');
+  // Stored NPC notes often repeat the precise migrated Event account. The
+  // archive has no independently established date: compare only same Event,
+  // retain any novel outcome, locations or characters, and never infer a date.
+  const group=m.events.find(g=>g.target.path===target?.path);
+  if(group)for(const day of group.dates)for(const v of representedDay(scope,day.date))seen.add(v);
+  const content=await archiveFacts([['Stored narrative',x.summary],['Locations',x.locations],['Characters',x.characters],['Outcome',x.outcome],['Relationship changes',x.relationship_changes]],seen);
+  if(content)storedHistory+=fold(await c.value(key),content);
+ }
+ for(const x of npcTimeline(note,c.notes)){
+  // Only the exact same Event/Quest and authored session date can suppress
+  // a stored dated activity; identical prose for different dates stays.
+  const seen=representedDay(x.page.path,x.date),content=newValues(x.activity,seen);
+  if(known(content))storedHistory+=fold(esc(x.formattedDate)+' · '+c.dateLink(x.page,x.page.title),await c.value(content));
+ }
+ if(m.archived.length){
+  let archive='';for(const r of m.archived){const content=await rowText(r);if(content)archive+=fold(esc(r.record.title??String(r.record.section??'Earlier recorded account').replace(/_/g,' ')),content);}
+  if(archive)storedHistory+=fold('Tracking archive (date unknown)',archive);
+ }
  if(storedHistory)html+=section('Historical source references','<p>These are stored note accounts or undated Tracking archives, not additional inferred session events.</p><div class="session-entry-list">'+storedHistory+'</div>');
- if(record(d.abilities_items))html+=section('Abilities and inventory',await fact('Abilities and skills',d.abilities_items.abilities_skills)+await fact('Inventory and assets',d.abilities_items.inventory_assets));
- if(record(d.revealed_secrets))html+=section('Revealed secrets and knowledge',await fact('Shared personal secrets',d.revealed_secrets.shared_personal)+await fact('Revealed world secrets',d.revealed_secrets.revealed_world)+(known(d.revealed_secrets.plot_hooks)?fold('Private DM plot hooks',await c.value(d.revealed_secrets.plot_hooks)):''));
+ // Native NPC reference views prune placeholders, display author-written
+ // label/text pairs, and humanize structured inventory keys (not raw YAML).
+ async function namedReference(value:unknown):Promise<string>{
+  if(!known(value))return '';
+  if(Array.isArray(value)){
+   let result='';for(const v of value){const child=await namedReference(v);if(child)result+='<li>'+child+'</li>';}
+   return result?'<ul>'+result+'</ul>':'';
+  }
+  if(record(value)){
+   if(!policy.isPublicRecord(value))return '';
+   const name=value.label??value.name,description=value.text??value.description;
+   let body='';
+   if(known(name)&&known(description))body='<strong>'+await c.value(name)+'</strong>'+await namedReference(description);
+   const skip=new Set(body?['label','name','text','description']:[]);
+   let facts='';
+   for(const [key,v] of Object.entries(value)){
+    if(skip.has(key)||['private','dm_only','visibility','draft','mycontainer'].includes(key))continue;
+    const detail=await namedReference(v);if(detail)facts+='<li><strong>'+esc(humanLabel(key))+':</strong> '+detail+'</li>';
+   }
+   return body+(facts?'<ul>'+facts+'</ul>':'');
+  }
+  return c.value(value);
+ }
+ if(record(d.abilities_items)){
+  const skills=await namedReference(d.abilities_items.abilities_skills),assets=await namedReference(d.abilities_items.inventory_assets);
+  if(skills||assets)html+=section('Abilities and inventory',(skills?'<h3>Abilities and skills</h3>'+skills:'')+(assets?'<h3>Inventory and assets</h3>'+assets:''));
+ }
+ if(record(d.revealed_secrets)){
+  const personal=await namedReference(d.revealed_secrets.shared_personal),world=await namedReference(d.revealed_secrets.revealed_world),hooks=await namedReference(d.revealed_secrets.plot_hooks);
+  if(personal||world||hooks)html+=section('Revealed secrets and knowledge',(personal?'<h3>Shared personal secrets</h3>'+personal:'')+(world?'<h3>Shared world secrets</h3>'+world:'')+(hooks?fold('Private DM plot hooks',hooks):''));
+ }
  if(!c.nativeInfobox)html+=section('Related campaign notes',await fields(d,[['Quests','related_quests'],['Locations','related_locations'],['Items','related_items'],['Events','related_events'],['Factions','related_factions'],['NPCs','related_npcs'],['Party members','related_pcs']]));
  if(tail){const legacy=extractLegacyBody(tail);if(legacy.markdown)html+=section('Additional authored notes',await c.markdown(legacy.markdown));}
  return html;

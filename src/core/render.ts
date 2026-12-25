@@ -15,8 +15,10 @@ import { Resolver } from './links.js';
 import { Assets, hash } from './assets.js';
 import { renderPCTabsPreview } from '../ui/pc-tabs.js';
 import type { VaultReader } from './model.js';
-import { isCharacterNote,renderCharacter,renderLocation,renderItem,renderFaction,type EntityPageContext } from '../renderers/entity-pages.js';
+import { isCharacterNote,renderCharacter,renderLocation,type EntityPageContext } from '../renderers/entity-pages.js';
 import { renderNpc } from '../renderers/npc.js';
+import {renderProjectedItem} from '../renderers/item-native.js';
+import {renderProjectedFaction} from '../renderers/faction-native.js';
 import { renderCoreNpc } from '../renderers/npc-core.js';
 export const NPC_BODY_HASH=bodyContracts.npc.hash;
 export const escape=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -82,12 +84,12 @@ export class Renderer {
       if(type==='faction'){
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');
         const context=this.entityContext(note,next);
-        return renderFaction(note,tail??'',context,await this.core.factionHistory(note,context.notes,context.value));
+        return renderProjectedFaction(note,tail??'',context,await this.core.factionHistory(note,context.notes,context.value,true),this.core.owners.values());
       }
       if(type==='item'){
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');
         const context=this.entityContext(note,next);
-        return renderItem(note,tail??'',context,await this.core.itemHistory(note,context.value));
+        return renderProjectedItem(note,tail??'',context,await this.core.itemHistory(note,context.value,true),[...this.core.owners.values(),...this.core.historicalOwners.values()]);
       }
       if(type==='location'){
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');

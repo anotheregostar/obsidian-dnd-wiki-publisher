@@ -8,7 +8,7 @@ import { bodyContracts, bodyType, structuralBody, coreBodyTail } from './templat
 import { carouselCss, carouselScript } from '../ui/carousel.js';
 import { nativeInfoboxCss,nativeInfoboxScript } from '../ui/native-infobox.js';
 import { pcTabsCss,pcTabsScript } from '../ui/pc-tabs.js';
-import {buildRelationshipDataset,embedRelationshipGraph,relationshipDataScript} from '../ui/relationship-data.js';
+import {buildRelationshipDataset,embedRelationshipGraph,embedNpcRelationshipGraph,relationshipDataScript} from '../ui/relationship-data.js';
 import {relationshipBrowserBundle,relationshipCss} from '../ui/relationship-browser.js';
 import { nativeWikilinkCss } from '../ui/native-wikilinks.js';
 import { registerDashboards,renderDashboard,renderVaultDashboard } from '../ui/dashboards.js';
@@ -127,6 +127,7 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
       for(const p of rendered){const m=/<(?:div|figure) class="native-info-art">[\s\S]*?<img src="(assets\/[a-f0-9]{64}\.(?:png|webp))"/.exec(p.html);if(m)portraits.set(p.entry.path,m[1]);}
       const data=buildRelationshipDataset(rendered.map(p=>visible.get(p.entry.path)!),[...core.owners.values()],resolver,portraits);
       for(const p of rendered.filter(p=>p.entry.kind==='player'))p.html=embedRelationshipGraph(p.html,p.entry.campaign,p.link.slug);
+      for(const p of rendered.filter(p=>p.entry.kind==='npc')){const g=data[p.entry.campaign];if(g&&(g.nodes.some(n=>n.id===p.link.slug)||g.focusAliases[p.link.slug]))p.html=embedNpcRelationshipGraph(p.html,p.entry.campaign,p.link.slug);}
       files.set('relationship-data.js',enc.encode(relationshipDataScript(data)));
       files.set('relationship-web.js',await relationshipBrowserBundle());
     }
@@ -153,6 +154,3 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
   for(const [name,data] of assets.files)files.set(name,data);
   return {files,diagnostics,pages:visible.size,renderedPages,...(options.campaignPreview?{preview}:{})};
 }
-
-
-

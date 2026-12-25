@@ -9,6 +9,21 @@ const lower=(v:unknown)=>String(v??'').trim().toLowerCase();
 const norm=(v:string)=>v.replace(/\.md$/i,'').toLowerCase();
 const known=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()&&!/^\[?(?:unknown|none|n\/a)\]?\.?$/i.test(v.trim())&&!/^[-—]$/.test(v.trim());
 export const npcNarrative=(r:Metadata)=>['interaction','role','description','text','details','summary','development','update'].map(k=>r[k]).find(known)??'';
+// Match the native displayed-prose identity: aliases and whitespace are
+// presentation differences; different wording, punctuation and dates remain.
+export const npcTextIdentity=(v:unknown):string=>typeof v==='string'?v.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[([^\]]+)\]\]/g,'$1').replace(/\s+/g,' ').trim().toLowerCase():Array.isArray(v)?v.map(npcTextIdentity).filter(Boolean).join('\u001e'):'';
+const sceneId=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?String(v):known(v)&&v===v.trim()?v:undefined;
+const stableBeatIds=(r:Metadata)=>{
+ const one=sceneId(r.beat_id),plural=r.beat_ids;
+ if(r.beat_id!=null&&r.beat_id!==''&&!one||plural!=null&&(!Array.isArray(plural)||plural.some(v=>!sceneId(v))))return [];
+ const many=Array.isArray(plural)?plural.map(v=>sceneId(v)!):[];
+ return one&&many.length&&!many.includes(one)?[]:[...new Set([...(one?[one]:[]),...many])];
+};
+const rowIdentity=(r:CoreRow)=>r.path+'|'+r.field+'|'+r.index;
+const nestedHidden=(v:unknown):boolean=>Array.isArray(v)?v.some(nestedHidden):record(v)?policy.isHidden(v)||Object.values(v).some(nestedHidden):false;
+const actorActivity=(r:CoreRow)=>r.field==='entity_activity'&&/^(?:npc|pc) (?:activity|interaction|scene detail)$/i.test(String(r.record.activity_kind??'').trim());
+const sceneOrder=(a:CoreRow,b:CoreRow)=>a.date.localeCompare(b.date)||(Number(a.record.order)||0)-(Number(b.record.order)||0)||a.index-b.index;
+
 const kinds:Record<string,string>={npc:'3 - NPC Summaries (Player Facing)',player:'2 - The Party',pc:'2 - The Party',quest:'4 - Quests',event:'7 - Events',faction:'8 - Factions',item:'6 - Items',location:'5 - Locations'};
 const social=['npc','player','pc','faction','party','character'];
 const canonical=(n:ProjectedNote,c:string)=>n.data.campaign===c&&n.path.startsWith('1-Campaigns/'+c+'/')&&n.path.split('/')[2]===kinds[lower(n.data.type)]&&!policy.isHidden(n.data);
@@ -59,13 +74,13 @@ export function projectNpc(note:ProjectedNote,notes:ProjectedNote[],paths:string
  const campaign=String(note.data.campaign??''),resolve=makeNpcResolver(note,notes,paths),diag=new Set<string>();
  const all:CoreRow[]=[];
  for(const owner of owners.values()){
-  const date=dateKey(owner.data.session_date);if(!date||owner.data.campaign!==campaign||owner.path!=='1-Campaigns/'+campaign+'/1 - Session Summaries/'+date+'/'+campaign+' '+date+' Session Tracking.md')continue;
+  const date=dateKey(owner.data.session_date);if(!date||owner.data.campaign!==campaign||policy.isHidden(owner.data)||owner.path!=='1-Campaigns/'+campaign+'/1 - Session Summaries/'+date+'/'+campaign+' '+date+' Session Tracking.md')continue;
   for(const field of ['entity_summary_updates','entity_details','timeline_beats','entity_activity','npc_relationships','session_entity_mentions','quest_progress']){
    const records=array(owner.data[field]),counts=new Map<string,number>();
-   for(const v of records)if(record(v)&&typeof v.id==='string'&&v.id.trim())counts.set(v.id,(counts.get(v.id)??0)+1);
+   for(const v of records){const id=record(v)?sceneId(v.id):undefined;if(id)counts.set(id,(counts.get(id)??0)+1);}
    for(const [index,r] of records.entries()){
-    if(!record(r)||!policy.isPublicRecord(r)||!policy.matchesRecordDate(r,date)||r.event_date&&r.event_date!==date)continue;
-    if(typeof r.id==='string'&&(counts.get(r.id)??0)>1){diag.add('CORE_NPC_DUPLICATE_RECORD');continue;}
+    if(!record(r)||!policy.isPublicRecord(r)||nestedHidden(r)||!policy.matchesRecordDate(r,date)||r.event_date&&r.event_date!==date)continue;
+    const id=sceneId(r.id);if(id&&(counts.get(id)??0)>1){diag.add('CORE_NPC_DUPLICATE_RECORD');continue;}
     all.push({campaign:campaign.toLowerCase(),date,owner:'sessiontracking',field,kind:field,id:String(r.id??field+'/'+index),index,path:owner.path,refs:[],label:String(r.title??r.text??r.summary??field),summary:npcNarrative(r),record:r});
    }
   }
@@ -77,12 +92,12 @@ export function projectNpc(note:ProjectedNote,notes:ProjectedNote[],paths:string
  const actor=(r:CoreRow)=>own(r)||involvement(r);
  const actorDirect=all.filter(r=>dated(r)&&actor(r)&&['entity_details','entity_activity','npc_relationships'].includes(r.field));
  const detail=actorDirect.filter(r=>r.field==='entity_details'&&own(r)),activities=actorDirect.filter(r=>r.field==='entity_activity'&&own(r));
- const sceneRows=all.filter(r=>r.field==='timeline_beats'&&dated(r));
- const beatIds=(r:CoreRow)=>[...array(r.record.beat_id),...array(r.record.beat_ids)].filter(known);
- const directScene=(r:CoreRow)=>[r.record.participants,r.record.related_npcs,r.record.related_pcs].some(match);
+ const sceneRows=all.filter(r=>r.field==='timeline_beats'&&dated(r)&&sceneId(r.record.id)&&(known(r.record.title)||known(r.record.summary)||known(r.record.description))).sort(sceneOrder);
+ const beatIds=(r:CoreRow)=>stableBeatIds(r.record);
+ const directScene=(r:CoreRow)=>match(r.record.participants);
  const scenes=sceneRows.flatMap(scene=>{
-  const actorRows=actorDirect.filter(r=>same(r,scene)&&beatIds(r).includes(String(scene.record.id)));
-  return directScene(scene)||actorRows.length?[{scene,actorRows,explicitParticipant:match(scene.record.participants)}]:[];
+  const actorRows=actorDirect.filter(r=>same(r,scene)&&!!npcNarrative(r.record)&&!r.record.relationship_duplicate_of&&(r.field!=='entity_activity'||actorActivity(r))&&beatIds(r).includes(sceneId(scene.record.id)!));
+  return directScene(scene)||actorRows.length?[{scene,actorRows,explicitParticipant:directScene(scene)}]:[];
  });
  const sceneGroups=new Map<string,NpcSceneGroup['entries']>();
  for(const s of scenes){const group=sceneGroups.get(s.scene.date)??[];group.push(s);sceneGroups.set(s.scene.date,group);}
@@ -125,14 +140,14 @@ export function projectNpc(note:ProjectedNote,notes:ProjectedNote[],paths:string
     let day=group.dates.find(d=>d.date===r.date);
     if(!day){day={date:r.date,accounts:[],scenes:[]};group.dates.push(day);}
     day.accounts.push(r);
-    day.scenes=uniqueRows([...day.scenes,...sceneRows.filter(s=>same(r,s)&&(refs(s,kind).some(n=>n.path===target.path)||beatIds(r).includes(String(s.record.id))))]);
+    day.scenes=uniqueRows([...day.scenes,...scenes.map(s=>s.scene).filter(s=>same(r,s)&&(refs(s,kind).some(n=>n.path===target.path)||beatIds(r).includes(sceneId(s.record.id)!)))]).sort(sceneOrder);
     groups.set(target.path,group);
    }
   }
   if(kind==='event')for(const r of all.filter(r=>!dated(r)&&['undated_legacy_snapshot','legacy_cumulative_baseline'].includes(scope(r))&&r.field==='entity_details'&&section(r)==='event'&&own(r)&&npcNarrative(r.record))){
    for(const target of refs(r,'event')){const g=groups.get(target.path);if(g)g.archive.push(r);}
   }
-  return [...groups.values()].map(g=>({...g,dates:g.dates.sort((a,b)=>a.date.localeCompare(b.date)).map(d=>({...d,accounts:uniqueRows(d.accounts)}))})).sort((a,b)=>a.dates[0].date.localeCompare(b.dates[0].date)||a.target.title.localeCompare(b.target.title));
+  return [...groups.values()].map(g=>({...g,dates:g.dates.sort((a,b)=>a.date.localeCompare(b.date)).map(d=>({...d,accounts:uniqueRows(d.accounts)}))})).sort((a,b)=>a.dates[0].date.localeCompare(b.dates[0].date)||(a.dates[0].scenes[0]&&b.dates[0].scenes[0]?sceneOrder(a.dates[0].scenes[0],b.dates[0].scenes[0]):a.dates[0].scenes.length? -1:b.dates[0].scenes.length?1:0)||a.target.title.localeCompare(b.target.title));
  };
  const events=relatedGroups('event'),quests=relatedGroups('quest');
  const relResolve=(value:unknown)=>{const n=resolve(value,social);return n?{path:n.path,basename:basename(n.path)}:undefined;};
@@ -143,6 +158,9 @@ export function projectNpc(note:ProjectedNote,notes:ProjectedNote[],paths:string
  const used=new Set([...scenes.flatMap(s=>[s.scene,...s.actorRows]),...events.flatMap(g=>g.dates.flatMap(d=>d.accounts)),...quests.flatMap(g=>g.dates.flatMap(d=>d.accounts)),...datedRelationships.flatMap(g=>g.contributors??[])].map(r=>r.path+'|'+r.field+'|'+r.index));
  const direct=actorDirect.filter(r=>!used.has(r.path+'|'+r.field+'|'+r.index)&&npcNarrative(r.record));
  const references=all.filter(r=>dated(r)&&r.field==='session_entity_mentions'&&own(r));
- const archived=all.filter(r=>['undated_legacy_snapshot','legacy_cumulative_baseline'].includes(scope(r))&&own(r)&&r.field==='entity_details'&&npcNarrative(r.record));
+ // The same retained Tracking record must not appear both within the Event
+ // archive and again in a generic NPC archive. Distinct archived facts remain.
+ const groupedArchive=new Set(events.flatMap(g=>g.archive.map(rowIdentity)));
+ const archived=all.filter(r=>['undated_legacy_snapshot','legacy_cumulative_baseline'].includes(scope(r))&&own(r)&&r.field==='entity_details'&&npcNarrative(r.record)&&!groupedArchive.has(rowIdentity(r)));
  return {overview,status,scenes:[...sceneGroups].map(([date,entries])=>({date,entries})),events,quests,relationships:relGroups,unresolvedManual,references,archived,direct,diagnostics:[...diag]};
 }

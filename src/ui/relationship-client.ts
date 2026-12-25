@@ -17,7 +17,7 @@ function mount(root:HTMLElement,data:CampaignGraph){
  let focus=initial, graphMode=true,mounted=false,rendered:ReturnType<typeof native.renderNetwork>|undefined;
  let currentEdges:GraphEdge[]=[];
  const scope=select(controls,'Reach',[['local','Nearby'],['connected','Connected'],['full','Entire campaign']],'local',draw);
- const depth=select(controls,'Hops',[['1','1 hop'],['2','2 hops'],['3','3 hops'],['4','4 hops']],'2',draw);
+ const depth=select(controls,'Hops',[['1','1 hop'],['2','2 hops'],['3','3 hops'],['4','4 hops']],root.dataset.depth==='1'?'1':'2',draw);
  const date=select(controls,'As of session',[['current','Current'],...data.dates.slice().reverse().map(d=>[d,d] as [string,string])],'current',draw);
  const type=select(controls,'Connections',[['all','All relationship types'],['social','Personal / social'],['member','Membership'],['party','Party encounters'],['reference','Context references']],'all',draw);
  const toggles=make('div',controls,'rel-web-toggles');
@@ -42,7 +42,7 @@ function mount(root:HTMLElement,data:CampaignGraph){
   const key=date.value==='current'?'current':date.value+(undated.checked?'+undated':'');
   currentEdges=(data.views[key]??[]).map(i=>data.edges[i]).filter(Boolean).filter(e=>(e.type!=='party_peer'||peers.checked)&&(e.type!=='reference'||context.checked||type.value==='reference')&&(type.value==='all'||graphEdgeKind(e)===type.value));
   rendered?.destroy?.();
-  rendered=native.renderNetwork(canvas,{nodes:data.nodes,edges:currentEdges},{focusId:focus,scope:scope.value,depth:Number(depth.value),maxNodes:170,height:'500px',crossLinks:cross.checked,onSelectNode:showNode,onSelectEdge:showEdge,onOpenNode:n=>{if(validRoute(n.route))location.href=n.route}});
+  rendered=native.renderNetwork(canvas,{nodes:data.nodes,edges:currentEdges},{focusId:focus,scope:scope.value,depth:Number(depth.value),maxNodes:170,height:root.dataset.height==='600'?'600px':'500px',crossLinks:cross.checked,onSelectNode:showNode,onSelectEdge:showEdge,onOpenNode:n=>{if(validRoute(n.route))location.href=n.route}});
   summary.textContent=rendered.nodes.length+' entities · '+rendered.edges.length+' connections'+((rendered.hiddenCrossLinks??0)>0?' · '+rendered.hiddenCrossLinks+' cross-links hidden':'')+(date.value!=='current'?' · historical view'+(undated.checked?' (includes undated notes)':''):'');
   legend.replaceChildren();
   const kinds=[...new Set(rendered.edges.map(e=>e.type))].sort();

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildRelationshipDataset,embedRelationshipGraph,relationshipDataScript} from '../src/ui/relationship-data.js';
+import {buildRelationshipDataset,embedRelationshipGraph,embedNpcRelationshipGraph,relationshipDataScript} from '../src/ui/relationship-data.js';
 import {project} from '../src/core/visibility.js';
 import {Resolver} from '../src/core/links.js';
 import type {Note,ProjectedNote} from '../src/core/model.js';
@@ -44,4 +44,11 @@ test('graph accepts content-hashed WebP and PNG but rejects external or unapprov
  assert.equal(graph.nodes.find(n=>n.name==='A')!.imageUrl,webp);
  assert.equal(graph.nodes.find(n=>n.name==='B')!.imageUrl,png);
  assert.equal(graph.nodes.find(n=>n.name==='Party')!.imageUrl,undefined);
+});
+
+test('NPC graph uses exact native relationship marker, one hop and readable list fallback',()=>{
+ const html='<section><h2>Relationships</h2><div class="npc-native-relationships"><p>Recorded relationship</p></div></section>';
+ const out=embedNpcRelationshipGraph(html,'Waterdeep','n-012345678901234567890123');
+ assert.match(out,/data-depth="1" data-height="600"/);assert.match(out,/<\/section><div class="npc-native-relationships rel-web-list"><p>Recorded relationship<\/p>/);
+ assert.equal(embedNpcRelationshipGraph('<h2>Ordinary</h2>','Waterdeep','x'),'<h2>Ordinary</h2>');
 });

@@ -269,7 +269,7 @@ export class CorePreview {
   * snapshots remain separate and cannot silently replace recorded movements. */
  /** Private Faction projection: an explicitly linked organization, a member,
   * an actor's documented action and a mere reference have distinct meanings. */
- async factionHistory(note:ProjectedNote,visible:ProjectedNote[],value:(v:unknown)=>Promise<string>):Promise<{activity:string;involvement:string;relationships:string;overview:string}>{
+ async factionHistory(note:ProjectedNote,visible:ProjectedNote[],value:(v:unknown)=>Promise<string>,relationshipsOnly=false):Promise<{activity:string;involvement:string;relationships:string;overview:string}>{
   this.warning('CORE_FACTION_PREVIEW_NOT_PARITY_CERTIFIED');
   const campaign=campaignOf(note),known=new Map(visible.filter(n=>campaignOf(n)===campaign&&n.path.split('/')[1]===campaign&&!isHidden(n.data)).map(n=>[n.path,n]));
   const exact=(v:unknown)=>typeof v==='string'&&!linkTarget(v).includes('#')&&this.resolve(v,campaign)?.path===note.path;
@@ -304,6 +304,8 @@ export class CorePreview {
   const bodyText=(r:CoreRow)=>[r.record.text,r.record.summary,r.record.description,r.record.current_overview,r.record.summary_update,r.record.role,r.record.title].find(clean);
   const display=['text','summary','description','current_overview','summary_update','role','title','outcome','relationship_changes','related_event','related_events','location','locations','participants','characters','related_quests'];
   const safeTitle=async(v:unknown)=>sanitizeHtml(await value(v),{allowedTags:[],allowedAttributes:{}}).replace(/\s+/g,' ').trim();
+  let activity='',involvement='';
+  if(!relationshipsOnly){
   const account=async(r:CoreRow,related=false)=>{
    const text=bodyText(r);if(!text)return '';
    const eventParticipation=explicitParticipant.includes(r);
@@ -313,7 +315,7 @@ export class CorePreview {
   };
   const byDate=new Map<string,CoreRow[]>();
   for(const r of [...activityRows,...refRows,...explicitParticipant])if(bodyText(r))byDate.set(r.date,[...(byDate.get(r.date)??[]),r]);
-  let activity='';
+
   for(const [date,group] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
    const sorted=group.sort((a,b)=>Number(refRows.includes(a))-Number(refRows.includes(b))||rank(a)-rank(b)||a.index-b.index);
    const seen=new Set<string>(),distinct=sorted.filter(r=>{const key=JSON.stringify([bodyText(r),...display.filter(k=>r.record[k]!==bodyText(r)).map(k=>r.record[k]),explicitParticipant.includes(r)?r.record.entity:null]);if(seen.has(key))return false;seen.add(key);return true;});
@@ -347,13 +349,14 @@ export class CorePreview {
    if(!g.actions.some(a=>a.row.date===r.date&&a.text.trim()===text.trim()&&a.event===event))g.actions.push({row:r,text,event});
    actors.set(actor.path,g);
   }
-  let involvement='';
+
   for(const {actor,actions} of [...actors.values()].sort((a,b)=>a.actor.title.localeCompare(b.actor.title))){
    involvement+='<details class="session-entry"><summary><span class="session-entry-title">'+await safeTitle('[['+actor.path+']]')+'</span><span class="faction-count">'+actions.length+'</span></summary><div class="session-entry-inner">'+await value('[['+actor.path+']]');
    for(const {row,text} of actions.sort((a,b)=>a.row.date.localeCompare(b.row.date)||a.row.index-b.row.index))involvement+='<div class="faction-account"><span class="item-state-label">'+row.date+'</span>'+await value(text)+'</div>';
    involvement+='</div></details>';
   }
   involvement=involvement?'<p>Recorded actions and interactions, not inferred membership.</p><div class="session-entry-list">'+involvement+'</div>':'<p>No actor-specific faction involvement recorded.</p>';
+  }
   // Only the organization's outgoing directional records. Do not equate
   // interaction-only records with status changes or invent reverse attitudes.
   const relationRows=direct.filter(r=>r.field==='entity_details'&&r.record.section==='relationship');
@@ -365,9 +368,9 @@ export class CorePreview {
    relations+='</div></details>';
   }
   const overview=direct.filter(r=>r.field==='entity_summary_updates'&&clean(r.record.current_overview)).at(-1);
-  return {activity,involvement,relationships:relations?'<div class="session-entry-list">'+relations+'</div>':'',overview:overview?'<div class="faction-account"><span class="item-state-label">Recorded overview · '+overview.date+'</span>'+await value(overview.record.current_overview)+'</div>':''};
+  return {activity,involvement,relationships:relations?'<div class="session-entry-list">'+relations+'</div>':'',overview:overview&&!relationshipsOnly?'<div class="faction-account"><span class="item-state-label">Recorded overview · '+overview.date+'</span>'+await value(overview.record.current_overview)+'</div>':''};
  }
- async itemHistory(note:ProjectedNote,value:(v:unknown)=>Promise<string>):Promise<{state:string;activity:string}>{
+ async itemHistory(note:ProjectedNote,value:(v:unknown)=>Promise<string>,stateOnly=false):Promise<{state:string;activity:string}>{
   this.warning('CORE_ITEM_PREVIEW_NOT_PARITY_CERTIFIED');
   const campaign=campaignOf(note);
   const exact=(v:unknown)=>typeof v==='string'&&!linkTarget(v).includes('#')&&this.resolve(v,campaign)?.path===note.path;
@@ -429,6 +432,7 @@ export class CorePreview {
    }
    state+='</div>';
   }
+  if(stateOnly)return {state,activity:''};
   const keys=['title','action','certainty','details','text','summary','session_summary','description','role','category','section','from_holder','to_holder','quantity','recipient_scope','custody','perspective','location','status','state_key','state_value','related_event','related_events','related_quests','participants'];
   const groups=itemActivityGroups(rows);
   const used=new Set<CoreRow>();
