@@ -1,8 +1,11 @@
 {
-  "vaultCommit": "4fab8666b508890bf90e8065b8de85611a88470f",
-  "notes": 328,
-  "dmSummaries": 17,
-  "htmlPages": 332,
+  "vaultCommit": "3d96d476b041f11ed98c8e29ae820fa2c79eff0b",
+  "sourceStatus": "reviewed-local-snapshot",
+  "notes": 350,
+  "dmSummaries": 18,
+  "htmlPages": 354,
+  "latestWaterdeepSession": "2026-11-21",
   "audience": "public-rendered-vault",
-  "builtAt": "2026-12-25T14:26:55.826526+00:00"
+  "renderSnapshotSha256": "324e2f398a2408a358f105f82391295f7d828b6fb0548bbac9c2629e46bb995c",
+  "builtAt": "2026-12-25T21:26:04.680565+00:00"
 }
