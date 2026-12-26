@@ -58,7 +58,7 @@ def validate_companion(files,pages,version):
     asset=image['asset']
     if not ASSET.fullmatch(asset) or asset not in files or ('src',asset) not in refs:raise SystemExit('Companion image is not an approved rendered asset')
    for renderer in full.get('renderers',[]):
-    if d['kind']!='sessionsummary' or (renderer['anchor'] is not None and renderer['anchor'] not in pages[d['id']+'.html'].ids):raise SystemExit('Invalid Companion renderer anchor')
+    if (d['kind']!='sessionsummary' and not (d['kind']=='player' and renderer['heading']=='Timeline Summary')) or (renderer['anchor'] is not None and renderer['anchor'] not in pages[d['id']+'.html'].ids):raise SystemExit('Invalid Companion renderer anchor')
     for rec in renderer['records']:
      if not isinstance(rec['title'],str) or not rec['title']:raise SystemExit('Invalid Companion render record')
      if any(link['id'] not in routes or ('href',link['id']+'.html') not in refs for link in rec.get('links',[])):raise SystemExit('Non-visible or missing Companion render link')

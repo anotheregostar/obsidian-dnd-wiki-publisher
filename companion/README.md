@@ -119,6 +119,50 @@ For local interactive testing:
 node companion/cli.mjs /path/to/qa-index/companion-index.json chat Waterdeep
 ```
 
+## Player question families and clarification (v4)
+
+The following use only deterministic queries and published renderer rows. Each
+answer indicates scope and cites the underlying record, with no AI requirement.
+
+| Player question | What Companion returns |
+|---|---|
+| What should we do next? / Give me a quick briefing before tonight's game | Latest recorded highlights, open handoff tasks and active quest next steps |
+| What quests are still active? / Show our active quests | Cards for recorded Active quests, objectives, givers and last activity |
+| What leads haven't we investigated? | Latest explicit open threads and active quest steps, not inferred unresolved older clues |
+| Who were we supposed to meet, and where? / What promises have we made? | Recorded contact, destination and commitment cues from latest handoff, active quest steps and up to two earlier handoffs; earlier status not re-confirmed |
+| Who was the guy we met at the theatre? | Recorded encounters and selectable names mentioned there; no assumed identity |
+| Have we been to the theatre before? / What happened last time we spoke to Laeral? | Published location encounters and most recent dated character timeline activity; not proof every party member was present or spoke |
+| Who has each magical item? / What rewards are we still owed? | Item types, stored holders and statuses; promised versus received reward sections side by side, not guessed unpaid balances |
+| What items did we acquire last session? | Explicit acquired/received records only; excludes transfers and unrelated item updates |
+| Show my character's timeline / Show Pip's timeline on October 17 | Actual significant-scene rows from the published PC timeline, with session/date/summary/context; not a reconstruction from general session membership |
+| Show Pip's latest journals / Show Jarlaxle's relationship graph | Latest five published journals, directional relationship card and actual wiki link; graph itself stays interactive on the website |
+| Show a map of the Sword Coast / Show pictures of this location | Published map when explicitly labeled or the visually reviewed exact Sword Coast asset; otherwise clearly labeled location artwork, not asserted as a map |
+| What happened since I last played? / Compare our last two sessions | Ask last played session/date, then gather recorded changes by date; show at most five recent missed sessions and count omitted older ones |
+
+Vague questions trigger focused follow-ups. “What happened?” asks for a session;
+“what is the status?” asks for a subject; “contacts” offers planned contacts or
+people encountered; “who was the guy we met at the theatre?” offers mentioned
+characters and accepts another clue. If a phrase uniquely matches one of the
+candidate notes, Companion asks to confirm rather than asserting identity. A date
+can be supplied as a numbered selection, month/day, ISO date or a month when
+uniquely identifiable. Ambiguous dates remain choices. Short choices, selected
+subject IDs and operation metadata may be retained in the existing ten-minute
+context; no raw question or rendered reply is persisted. The same safeguards
+apply to spelling variants and cross-campaign restrictions.
+
+Multi-record review cards use per-record source links and bounded excerpts,
+with an explicit count if Discord cannot display every record. Historical
+promises, reward amounts and party custody are not inferred from missing data.
+The only map recognized by a reviewed asset checksum is the currently published
+Sword Coast map. New or replaced assets require an explicit map caption or
+renewed verification. All free-host execution limits still require a real
+private Discord deployment benchmark.
+
+The v4 pack rebuild projects exact visible PC timeline groups and scene rows;
+the existing public wiki pages and images are byte-identical in staging. The
+v4 code can still read old packs using text excerpts, but rebuild the version-
+matched Companion assets for full timeline cards.
+
 ## Build and validate
 
 From this publisher checkout, generate a new staged output from a complete,

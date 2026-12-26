@@ -10,6 +10,20 @@ class IndexTests(unittest.TestCase):
   self.assertEqual(d['fields'],{'Level':'5'})
   for x in ('SIDEBAR_CANARY','PERSONAL_CANARY','HIDDEN_CANARY','DM_CANARY','DM_HEADING_CANARY','DM_NESTED_CANARY'):self.assertNotIn(x,s)
   self.assertIn('Known history',s);self.assertIn('read-section-4',s)
+ def test_pc_timeline_uses_exact_visible_scene_rows_without_nested_duplicates(self):
+  route={'slug':'n-'+'1'*24,'title':'Hero','kind':'player','campaign':'Waterdeep'}
+  allowed='n-'+'2'*24;forbidden='n-'+'3'*24
+  html=('<div class="reader-content"><h2 id="read-section-1">Timeline Summary</h2>'
+   '<div class="session-entry-list"><details class="pc-session-group"><summary>2026-11-21 · Chapter</summary>'
+   '<div class="session-entry-list"><details class="session-entry pc-timeline-scene"><summary><span class="session-entry-title">Visible scene</span><span class="pc-relationship-status">Discovery</span></summary>'
+   '<div class="session-entry-inner"><p>Recorded activity <a href="'+allowed+'.html">Public</a></p><div class="dm-only">SECRET_CANARY</div><details class="pc-scene-details"><summary>Details</summary><div><strong>Location:</strong> <a href="'+forbidden+'.html">Unavailable</a></div></details></div></details>'
+   '<details class="session-entry pc-timeline-scene" data-audience="dm"><summary><span class="session-entry-title">DM_CANARY</span></summary></details></div></details></div></div>')
+  d=m.page_record(route,html,allowed_ids={allowed});rs=d['renderers']
+  self.assertEqual(len(rs),1);self.assertEqual(rs[0]['anchor'],'read-section-1')
+  self.assertEqual(len(rs[0]['records']),1);r=rs[0]['records'][0]
+  self.assertEqual(r['title'],'Visible scene');self.assertIn({'label':'Session','value':'2026-11-21'},r['fields'])
+  self.assertEqual(r['links'],[{'id':allowed,'label':'Public'}])
+  self.assertNotIn('SECRET_CANARY',json.dumps(rs));self.assertNotIn('DM_CANARY',json.dumps(rs))
  def test_private_preview_rejected_before_loading_notes(self):
   with tempfile.TemporaryDirectory() as folder:
    p=pathlib.Path(folder);(p/'version.json').write_text(json.dumps({'audience':'dm','vaultCommit':'1'*40}))

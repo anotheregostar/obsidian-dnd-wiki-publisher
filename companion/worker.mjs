@@ -34,7 +34,10 @@ export function discordMessage(answer){
       const summary=rec.fields.find(x=>/^(?:summary|description|development|outcome|action|details)$/i.test(x.label));
       const extras=rec.fields.filter(x=>x!==summary).slice(0,3).map(x=>x.label+': '+clip(x.value,80));
       const main=summary?clip(summary.value,260):'';
-      const detail=clip([main,...extras].filter(Boolean).join('\n')||'See linked wiki record.',420);
+      const enriched=answer.cards.detailStyle==='player-review';
+      const details=enriched?rec.fields.slice(0,4).map(x=>x.label+': '+clip(x.value,210)):[main,...extras];
+      if(enriched&&rec.source&&answer.refs.some(r=>r.id===rec.source.id&&r.anchor===rec.source.anchor))details.push('[Source]('+citationUrl(rec.source)+')');
+      const detail=clip(details.filter(Boolean).join('\n')||'See linked wiki record.',enriched?900:420);
       if(name.length+detail.length>budget)break;
       fields.push({name,value:detail,inline:false});budget-=name.length+detail.length;
     }

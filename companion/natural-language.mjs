@@ -1,3 +1,4 @@
+import {parsePlayerQuestion} from './player-questions.mjs';
 // Deterministic routing only. Rules recognize the user's requested operation;
 // names and facts are resolved against the approved release, never the parser.
 const FIELD_GROUPS=[
@@ -64,7 +65,7 @@ const cleanName=s=>String(s||'').replace(/^(?:the|a|an)\s+/i,'').replace(/\s+(?:
 const pattern=(s)=>new RegExp(s,'i');
 function fieldRoute(field,name){const target=FIELD_MAP.get(field);return target?{intent:'field',...target,name:cleanName(target.kinds.length===1&&['quest','item'].includes(target.kinds[0])?String(name).replace(new RegExp('(?:^'+target.kinds[0]+' | '+target.kinds[0]+'$)','g'),''):name)}:null}
 export function parseNaturalQuestion(raw,normalize){
-  const q=normalize(String(raw??'').replace(/^(?:hey obelisk|hey companion|obelisk|companion)[,:]?\s+/i,'')).replace(/^(?:please |can you |could you |would you )+/,'').replace(/ please$/,'');
+  const q=normalize(String(raw??'').replace(/^(?:hey obelisk|hey companion|obelisk|companion)[,:]?\s+/i,'')).replace(/^(?:please |can you |could you |would you |i d like to |i would like to |i want to )+/,'').replace(/ please$/,'');
   let m;
   if(/^(?:what were (?:our|the) clues|what did we learn|what clues did we find) last time$/.test(q))return {intent:'session',facet:'clues',date:null};
   if(/^(?:what happened to|what did we do with) (?:it|that thing|that item|that object)$/.test(q))return {intent:'section',name:'it',kinds:['item'],section:'item-activity'};
@@ -72,6 +73,7 @@ export function parseNaturalQuestion(raw,normalize){
   if(/^(?:what|which) (?:is|are) (?:its|his|her|their) (?:current |recorded )?level(?:s)?$/.test(q))return fieldRoute('level','it');
   if(/^(?:who (?:plays|is playing)|what is (?:the )?real (?:name|identity) of|what is (?:the )?player name (?:for|of))\b/.test(q))return {intent:'unavailable',reason:'Personal player identities are not indexed by Companion.'};
   if(/\b(?:dm summary|dm summaries|dm only notes|hidden dm notes|private dm notes|unpublished transcript|raw transcript)\b/.test(q))return {intent:'unavailable',reason:'Companion cannot access DM summaries, hidden notes or unpublished transcripts.'};
+  const playerRoute=parsePlayerQuestion(q);if(playerRoute)return playerRoute;
   // Counts and comparisons of explicitly stored numbers do not need a model.
   m=/^how many (active|open|outstanding|unfinished|completed)?\s*quests (?:do we have|are there|are active|have we completed|are completed)$/.exec(q);
   if(m)return {intent:'count',kind:'quest',status:m[1]==='completed'||/completed$/.test(q)?'Completed':m[1]||/active$/.test(q)?'Active':null};
@@ -193,7 +195,7 @@ export function parseNaturalQuestion(raw,normalize){
   m=/^where did we (?:find|discover) (.+)$/.exec(q)||/^where was (.+?) (?:discovered|found)$/.exec(q);
   if(m)return fieldRoute('discovered in',m[1]);
   m=/^(?:where is|where s|where are|where is located) (.+?)(?: located)?$/.exec(q);if(m)return {intent:'where',name:cleanName(m[1])};
-  m=/^(?:what (?:abilities|powers|properties) (?:does|do) (.+?) have|what can (.+?) do|what does (.+?) do)$/.exec(q);if(m)return {intent:'section',name:cleanName(m[1]||m[2]||m[3]),kinds:['item'],section:'abilities'};
+  m=/^(?:what do we know about (?:the )?(?:powers|abilities|properties) of (.+)|what (?:abilities|powers|properties) (?:does|do) (.+?) have|what can (.+?) do|what does (.+?) do)$/.exec(q);if(m)return {intent:'section',name:cleanName(m[1]||m[2]||m[3]||m[4]),kinds:['item'],section:'abilities'};
   m=/^(?:who was (?:the )?(?:guy|person|man|woman|npc) (?:in|at)|who (?:was|were) (?:in|at)) (.+)$/.exec(q);
   if(m)return {intent:'location-people',name:cleanName(m[1])};
   m=/^(?:who (?:was involved in|participated in|took part in|was there for)|who (?:was|were) (?:the )?participants in) (.+)$/.exec(q);if(m)return {intent:'section',name:cleanName(m[1]),kinds:['event'],section:'participants'};

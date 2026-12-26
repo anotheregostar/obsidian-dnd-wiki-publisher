@@ -1,3 +1,4 @@
+import {executePlayerQuestion,PLAYER_ROUTE_KINDS} from './player-questions.mjs';
 import {buildAliases,fuzzyVariants,fuzzyCandidates,safeFuzzy} from './name-resolution.mjs';
 import {parseNaturalQuestion,sessionDate} from './natural-language.mjs';
 // Pure, provider-independent and read-only. Answers reference the released wiki only.
@@ -415,6 +416,7 @@ export class CompanionEngine {
   // Keep resolved entity ids separate from raw player text. This metadata is
   // internal to the answer, never sent to the model or exposed as a citation.
   routeKinds(route,slot){
+    if(Object.hasOwn(PLAYER_ROUTE_KINDS,route.intent))return PLAYER_ROUTE_KINDS[route.intent];
     if(slot==='target')return ['npc','player','faction'];
     if(route.intent==='holder')return ['item'];
     if(route.intent==='images')return ['npc','player','location','item','event','quest','faction','chapter'];
@@ -447,7 +449,7 @@ export class CompanionEngine {
       if(!a.error&&['alias','fuzzy'].includes(a.match))bound.name=a.d.title;
       return this.executeNatural(bound,campaign,q);
     }
-    const slots=['name','target'].filter(k=>typeof bound[k]==='string'&&bound[k]&&['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','images','location-people'].includes(route.intent));
+    const slots=['name','target'].filter(k=>typeof bound[k]==='string'&&bound[k]&&['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','images','location-people','last-contact','visit','profile-view','graph','map'].includes(route.intent));
     const finish=answer=>mapResult(answer,r=>{
       if(['lookup','not-found'].includes(r.kind)){
         const ids=subjects.length?unique(subjects):['session','first-session'].includes(route.intent)?unique((r.refs||[]).map(x=>x.id).filter(id=>this.docs.get(id)?.kind==='sessionsummary')):[];
@@ -488,6 +490,9 @@ export class CompanionEngine {
           }
           return this.evidence(q||bound.name,campaign);
         }
+        if(a.error.kind==='not-found'&&slot==='name'&&route.intent!=='describe'&&!route.target){
+          return {...a.error,text:a.error.text+' Which '+(this.routeKinds(route,slot)?.join(' or ')||'note')+' did you mean? Reply with its name or another clue.',pending:{slot:'name',route:this.contextRoute(bound),choices:[]}};
+        }
         return a.error;
       }
       const original=bound[slot];bound[slot]=a.d.id;subjects.push(a.d.id);
@@ -502,6 +507,7 @@ export class CompanionEngine {
     return this.resolveNatural(parsed.route,campaign,parsed.query);
   }
   executeNatural(route,campaign,q){
+    const player=executePlayerQuestion(this,route,campaign);if(player!==null)return player;
     switch(route.intent){
       case 'count':return this.countAnswer(campaign,route.kind,route.status);
       case 'level-rank':return this.levelRank(campaign,route.descending);
@@ -517,7 +523,14 @@ export class CompanionEngine {
       case 'section':return this.sectionAnswer(route.name,campaign,route.kinds,route.section);
       case 'session':return this.sessionAnswer(campaign,route.date,route.facet);
       case 'holder':{const a=this.naturalChoose(route.name,campaign,['item']);return a.error||this.itemHolder(a.d.id,campaign);}
-      case 'location-people':return mapResult(this.sectionAnswer(route.name,campaign,['location'],'location-activity'),a=>a.kind==='lookup'?{...a,text:'I cannot tell which person you mean from that description alone. Here are the recorded encounters at that location.\n'+a.text}:a);
+      case 'location-people':return mapResult(this.sectionAnswer(route.name,campaign,['location'],'location-activity'),a=>{
+        if(a.kind!=='lookup')return a;
+        return mapResult(this.fullDocument(this.docs.get(route.name)),d=>{
+          const body=normalize(d.sections.filter(s=>/Events & Interactions|Encounters & Events/i.test(s.heading)).map(s=>s.text).join(' '));
+          const choices=[...this.docs.values()].filter(x=>x.campaign===campaign&&x.kind==='npc'&&[...this.names.get(x.id),...(this.curatedAliases.get(x.id)||[])].some(n=>n.length>=5&&hasPhrase(body,n))).slice(0,6);
+          return {...a,text:'I cannot tell which person you mean from that description alone. Here are the recorded encounters at that location.\n'+a.text+(choices.length?'\nPeople mentioned (not necessarily present):\n'+choices.map((x,i)=>(i+1)+'. '+x.title).join('\n')+'\nWhich person did you mean?':'\nCan you tell me their name or another detail?'),pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices:choices.map(x=>x.id)}};
+        });
+      });
       case 'images':return this.imageAnswer(route.name,campaign);
       case 'where':return this.whereAnswer(route.name,campaign);
       case 'encounter':return this.encounterAnswer(route.name,campaign,route.first);

@@ -126,6 +126,40 @@ def rendered_records(node,allowed_ids):
                         if link not in links:links.append(link)
         out.append({'title':title[:200],'fields':fields,'links':links[:24]})
     return out
+def pc_timeline_records(node,allowed_ids):
+    # Only the actual canonical PC renderer's visible session groups and scene
+    # rows. Never synthesize participation from a general session summary.
+    out=[]
+    for group in node.all(lambda n:n.tag=='details' and 'pc-session-group' in n.classes()):
+        heading=next((clean(c.text()) for c in group.children if isinstance(c,Node) and c.tag=='summary'),'')
+        date=date_of(heading)
+        if not date:continue
+        for entry in group.all(lambda n:n.tag=='details' and 'pc-timeline-scene' in n.classes()):
+            title=next((clean(x.text()) for x in entry.all(lambda n:'session-entry-title' in n.classes())),'')
+            category=next((clean(x.text()) for x in entry.all(lambda n:'pc-relationship-status' in n.classes())),'')
+            if not title:continue
+            fields=[{'label':'Session','value':date}]
+            if category:fields.append({'label':'Category','value':category[:80]})
+            inner=next(entry.all(lambda n:'session-entry-inner' in n.classes()),None)
+            if inner:
+                paragraphs=[clean(x.text()) for x in inner.children if isinstance(x,Node) and x.tag=='p' and not x.skip()]
+                if paragraphs:fields.append({'label':'Summary','value':' '.join(paragraphs)[:2200]})
+                details=next(inner.all(lambda n:'pc-scene-details' in n.classes()),None)
+                if details:
+                    for row in details.children:
+                        if not isinstance(row,Node) or row.skip():continue
+                        label=next((clean(x.text()).rstrip(':') for x in row.children if isinstance(x,Node) and x.tag=='strong'),'')
+                        if label not in ('Location','Other characters','Related events'):continue
+                        value=clean(row.text());value=value[len(label):].lstrip(' :').strip()
+                        if value:fields.append({'label':label,'value':value[:1200]})
+            links=[]
+            for a in entry.all(lambda n:n.tag=='a'):
+                m=RELATED.fullmatch(a.attrs.get('href',''))
+                if m and m[1] in allowed_ids:
+                    link={'id':m[1],'label':clean(a.text())[:100]}
+                    if link not in links:links.append(link)
+            out.append({'title':title[:200],'fields':fields,'links':links[:24]})
+    return out
 def page_record(route,html,root=None,allowed_ids=frozenset()):
     t=Tree();t.feed(html)
     bodies=list(t.root.all(lambda n:'reader-content' in n.classes()))
@@ -169,6 +203,11 @@ def page_record(route,html,root=None,allowed_ids=frozenset()):
             name=' / '.join(h[1] for h in headings)
             if re.search(r'Chronological Session Timeline|Key Events|Session Highlights|Quest Updates|Items and Loot|NPCs and Other Entities|Locations|Faction Changes|Unresolved Threads|Clues, Mysteries|Decisions & Consequences',name,re.I):
                 records=rendered_records(n,allowed_ids)
+                if records:renderers.append({'heading':name,'anchor':aid,'records':records})
+        if not private and route['kind']=='player' and 'session-entry-list' in n.classes() and any(isinstance(c,Node) and 'pc-session-group' in c.classes() for c in n.children):
+            name=' / '.join(h[1] for h in headings)
+            if name=='Timeline Summary':
+                records=pc_timeline_records(n,allowed_ids)
                 if records:renderers.append({'heading':name,'anchor':aid,'records':records})
         # Text inside a list/table remains readable with explicit block boundaries.
         if n.tag in BLOCK:buf.append(' ')
