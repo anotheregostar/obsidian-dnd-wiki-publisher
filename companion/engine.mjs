@@ -1,8 +1,9 @@
+import {parseRendererQuestion,rendererAnswer,routeKindsForRenderer,safeSelector} from './renderer-catalogue.mjs';
 import {executePlayerQuestion,PLAYER_ROUTE_KINDS} from './player-questions.mjs';
 import {buildAliases,fuzzyVariants,fuzzyCandidates,safeFuzzy} from './name-resolution.mjs';
 import {parseNaturalQuestion,sessionDate} from './natural-language.mjs';
 // Pure, provider-independent and read-only. Answers reference the released wiki only.
-const KIND_LABEL={npc:'NPC',player:'Player character',quest:'Quest',event:'Event',location:'Location',item:'Item',faction:'Faction',chapter:'Chapter',sessionsummary:'Session summary',longsummary:'Long summary',playersummary:'Player journal'};
+const KIND_LABEL={npc:'NPC',player:'Player character',quest:'Quest',event:'Event',location:'Location',item:'Item',faction:'Faction',chapter:'Chapter',sessionsummary:'Session summary',longsummary:'Long summary',playersummary:'Player journal',campaignhub:'Campaign dashboard',partydashboard:'Party dashboard'};
 const STOP=new Set('a an the is was were are be been did does do what when where who why how can could would should we i our they it its of to from for in on at with about and or as have has had last latest recent current status quest npc character item event location relationship relationships tell me find please'.split(' '));
 export const normalize=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const MORPH={paid:'pay',payment:'pay',payments:'pay',paying:'pay',pays:'pay',met:'meet',meeting:'meet',meets:'meet',encountered:'encounter',encounters:'encounter',discovered:'discover',discoveries:'discover',discovery:'discover',investigated:'investigate',investigation:'investigate',secrets:'secret',clues:'clue',holders:'holder'};
@@ -411,11 +412,16 @@ export class CompanionEngine {
     const scopeSuffix=/\b(?:in|from|for) (waterdeep|candlekeep)$/.exec(normalized);
     if(other||scopeSuffix&&campaign&&scopeSuffix[1]!==normalize(campaign))return {error:result('That campaign is not selected in this channel. Choose a permitted campaign explicitly.',[],'invalid')};
     const q=scopeSuffix&&campaign?query.replace(/\s+(?:in|from|for) (?:Waterdeep|Candlekeep)[?.!]?\s*$/i,''):query;
-    return {route:parseNaturalQuestion(q,normalize),query:q};
+    const parsed=parseNaturalQuestion(q,normalize),renderer=parseRendererQuestion(q);
+    // Preserve the established typed question families. An explicit renderer
+    // request or a show/list phrase otherwise swallowed by generic description
+    // uses the shared catalogue, not a special command per note type.
+    return {route:renderer&&(!parsed||parsed.intent==='describe'||/\b(?:renderer|view|dashboard|hub)\b/i.test(q))&&parsed?.intent!=='unavailable'?renderer:parsed,query:q};
   }
   // Keep resolved entity ids separate from raw player text. This metadata is
   // internal to the answer, never sent to the model or exposed as a citation.
   routeKinds(route,slot){
+    if(route.intent==='render-view')return routeKindsForRenderer(route);
     if(Object.hasOwn(PLAYER_ROUTE_KINDS,route.intent))return PLAYER_ROUTE_KINDS[route.intent];
     if(slot==='target')return ['npc','player','faction'];
     if(route.intent==='holder')return ['item'];
@@ -432,6 +438,7 @@ export class CompanionEngine {
   contextRoute(route){
     // Store only operation metadata and stable public ids; no player question text.
     const safe={intent:route.intent};
+    if(route.intent==='render-view'&&safeSelector(route.selector))safe.selector=safeSelector(route.selector);
     for(const key of ['field','section','facet','kind','status','filter','first','descending','explicit']){
       const v=route[key];if(typeof v==='boolean'||typeof v==='string'&&/^[a-z -]{1,40}$/i.test(v))safe[key]=v;
     }
@@ -441,6 +448,7 @@ export class CompanionEngine {
     return safe;
   }
   resolveNatural(route,campaign,q=''){
+    if(route.intent==='render-view')return rendererAnswer(this,campaign,route);
     const bound={...route},subjects=[],notes=[];
     if(route.intent==='search'){
       // Explicit search remains lookup-only. Expand a unique exact campaign
@@ -549,6 +557,7 @@ export class CompanionEngine {
     const c=this.scope(options.campaign);
     if(options.campaign&&!c)return result('Unknown campaign. Select one of: '+this.index.campaigns.join(', '),[],'invalid');
     const q=String(options.question||options.name||'').trim();
+    if(command==='view')return this.resolveNatural({intent:'render-view',name:q||null,selector:options.renderer||'catalogue'},c,q);
     if(command==='recap')return this.resolveNatural({intent:'session',facet:'recap',date:options.date||null},c);
     if(command==='relationships')return this.resolveNatural({intent:'relationships',name:q,target:options.target||null},c);
     if(command==='status')return result('Wiki release: '+this.index.release.vaultCommit.slice(0,12)+' · '+this.docs.size+' indexed public campaign notes. DM summaries are excluded.',[],'lookup');

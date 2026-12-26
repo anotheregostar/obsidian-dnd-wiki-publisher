@@ -9,7 +9,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 from collections import Counter
 
-KINDS={'npc','player','quest','event','location','item','faction','chapter','sessionsummary','longsummary','playersummary'}
+KINDS={'npc','player','quest','event','location','item','faction','chapter','sessionsummary','longsummary','playersummary','campaignhub','partydashboard'}
 SLUG=re.compile(r'n-[a-f0-9]{24}\Z')
 ANCHOR=re.compile(r'read-section-\d+\Z')
 MEDIA=re.compile(r'assets/[a-f0-9]{64}\.(?:png|webp)\Z')
@@ -19,7 +19,7 @@ VOID=set('area base br col embed hr img input link meta param source track wbr'.
 BLOCK=set('p br li h1 h2 h3 h4 h5 h6 div section article aside tr td th summary dt dd details header figure figcaption blockquote'.split())
 IGNORE=set('script style textarea option button select nav input svg canvas img'.split())
 SKIP_CLASSES={'wiki-carousel','native-info-art','native-info-tabs','wiki-relationship-graph','reader-outline','reader-mobile-outline','reader-breadcrumb','reader-title','rel-web-toolbar','rel-web-canvas','rel-web-controls','rel-web-summary','rel-web-inspector','rel-web-legend','pc-tab-list','pc-tab-buttons','dm-only','wiki-hidden','private-content'}
-PRIVATE_HEADING=re.compile(r'\b(?:DM[- ]only|Dungeon Master[- ]only|private notes|unrevealed secrets|GM[- ]only)\b',re.I)
+PRIVATE_HEADING=re.compile(r'\b(?:DM[- ]only|Dungeon Master[- ]only|private notes|unrevealed secrets|GM[- ]only|Player Metadata|Session Transcript)\b',re.I)
 PRIVATE_FIELD=re.compile(r'^(?:player|player name|dm notes|private notes|source path|transcript(?: file| path)?)$',re.I)
 DATE_ISO=re.compile(r'\b(\d{4}-\d{2}-\d{2})\b')
 DATE_LONG=re.compile(r'\b([A-Z][a-z]+ \d{1,2}, \d{4})\b')
@@ -160,6 +160,207 @@ def pc_timeline_records(node,allowed_ids):
                     if link not in links:links.append(link)
             out.append({'title':title[:200],'fields':fields,'links':links[:24]})
     return out
+# Shared renderer catalogue: one exact source-bound view per visible section and
+# additional subgroup for the party dashboard's recent-activity accordions.
+# The same published HTML is the authority. No vault, transcript or executable JS.
+CATALOGUE_SKIP={'dash-roster','dash-muted','dash-portrait','dash-banner-art','journal-more-show','journal-more-hide','pc-tab-list','pc-tab-buttons','npc-source-path','evidence-reference'}
+CATALOGUE_SENSITIVE=re.compile(r'^(?:player(?: name| metadata)?|real name|session transcript|transcript(?: file| path| reference)?|source path|beat[_ ]id|record[_ ]id|evidence line)$',re.I)
+def catalogue_skip(n):
+    return n.skip() or bool(n.classes()&CATALOGUE_SKIP)
+def safe_text(n):
+    if catalogue_skip(n):return ''
+    # A roster table exposes real-world player names on the website. Keep
+    # character/class/race/level, never the Player column or portrait subtitle.
+    if n.tag=='table':
+        return ' '.join(' '.join(f['label']+': '+f['value'] for f in r['fields']) for r in catalogue_table(n,frozenset()))
+    children=[safe_text(c) if isinstance(c,Node) else c for c in n.children]
+    return clean(' '.join(x for x in children if x))
+def safe_nodes(n,pred):
+    if catalogue_skip(n):return
+    if pred(n):yield n
+    for c in n.children:
+        if isinstance(c,Node):yield from safe_nodes(c,pred)
+def labelled(n,label):
+    return next((safe_text(x) for x in safe_nodes(n,lambda x:label in x.classes())), '')
+def safe_links(n,allowed_ids):
+    links=[]
+    for a in safe_nodes(n,lambda x:x.tag=='a'):
+        m=RELATED.fullmatch(a.attrs.get('href',''))
+        if m and m[1] in allowed_ids:
+            row={'id':m[1],'label':safe_text(a)[:100]}
+            if row not in links:links.append(row)
+    return links[:40]
+def cat_record(title,fields,links=()):
+    # No arbitrary clipping of whole records; large values will be paged in
+    # Discord into bounded field slices. Bound malformed/unexpected markup.
+    values=[{'label':clean(str(k))[:100],'value':clean(str(v))} for k,v in fields if v and not CATALOGUE_SENSITIVE.fullmatch(clean(str(k)))]
+    return {'title':clean(str(title))[:200] or 'Recorded entry','fields':values,'links':list(links)} if values else None
+def catalogue_table(n,allowed_ids):
+    rows=list(safe_nodes(n,lambda x:x.tag=='tr'))
+    headers=[]
+    for row in rows:
+        hs=[safe_text(x) for x in row.children if isinstance(x,Node) and x.tag=='th']
+        if hs and not headers:headers=hs;continue
+        cells=[x for x in row.children if isinstance(x,Node) and x.tag in ('td','th') and not catalogue_skip(x)]
+        if not cells:continue
+        fields=[];links=[]
+        for i,cell in enumerate(cells):
+            label=headers[i] if i<len(headers) else f'Column {i+1}'
+            if not label or CATALOGUE_SENSITIVE.fullmatch(label):continue
+            value=safe_text(cell)
+            if value:
+                fields.append((label,value))
+                for x in safe_links(cell,allowed_ids):
+                    if x not in links:links.append(x)
+        if fields:
+            rec=cat_record(fields[0][1][:130],fields,links)
+            if rec:yield rec
+def catalogue_entry(n,allowed_ids):
+    title=next((safe_text(x) for x in safe_nodes(n,lambda x:'session-entry-title' in x.classes())), '')
+    if not title:
+        title=next((safe_text(c) for c in n.children if isinstance(c,Node) and c.tag=='summary'), '')
+    inner=next(safe_nodes(n,lambda x:'session-entry-inner' in x.classes()),None)
+    fields=[]
+    step=labelled(n,'session-entry-step') or labelled(n,'pc-relationship-status')
+    if step:fields.append(('Recorded category / date',step))
+    if inner:
+        for child in inner.children:
+            if not isinstance(child,Node) or catalogue_skip(child):continue
+            label=next((safe_text(x).rstrip(':') for x in child.children if isinstance(x,Node) and x.tag=='strong'),'')
+            if label and CATALOGUE_SENSITIVE.fullmatch(label):continue
+            if 'entity-detail-grid' in child.classes():
+                for ent in safe_nodes(child,lambda x:'entity-field' in x.classes()):
+                    parts=[x for x in ent.children if isinstance(x,Node) and not catalogue_skip(x)]
+                    if len(parts)>=2:fields.append((safe_text(parts[0]),' '.join(safe_text(x) for x in parts[1:])))
+                continue
+            value=safe_text(child)
+            if label and value.startswith(label):value=value[len(label):].lstrip(' :')
+            if value:fields.append((label or ('Summary' if child.tag=='p' else 'Details'),value))
+    if not fields:
+        value=safe_text(n);fields.append(('Recorded content',value))
+    return cat_record(title,fields,safe_links(n,allowed_ids))
+def dashboard_card(n,allowed_ids):
+    cls=n.classes();fields=[];title=''
+    if 'dash-session' in cls or 'dash-chapter' in cls:
+        title=next((safe_text(x) for x in safe_nodes(n,lambda x:x.tag in ('h2','h3','h4'))),'')
+        when=labelled(n,'dash-session-date')
+        if when:fields.append(('Session date',when))
+        for item in safe_nodes(n,lambda x:bool(x.classes()&{'dash-attendance','dash-extra','dash-chips','dash-journals'})):
+            value=safe_text(item)
+            if not value:continue
+            label=next((safe_text(x) for x in item.children if isinstance(x,Node) and x.tag=='span'),'') or ('Linked notes' if 'dash-chips' in item.classes() else 'Related records')
+            if CATALOGUE_SENSITIVE.fullmatch(label) or label.lower().startswith('players '):continue
+            if value.startswith(label):value=value[len(label):].lstrip(' :')
+            fields.append((label,value))
+    elif 'dash-recent' in cls:
+        head=next(safe_nodes(n,lambda x:'dash-recent-head' in x.classes()),None)
+        if head:
+            title=next((safe_text(a) for a in safe_nodes(head,lambda a:a.tag=='a')),'')
+            small=next((safe_text(a) for a in safe_nodes(head,lambda a:a.tag=='small')),'')
+            if small:fields.append(('Recorded date',small))
+        desc=labelled(n,'dash-description')
+        if desc:fields.append(('Description',desc))
+        for item in safe_nodes(n,lambda x:'dash-extra' in x.classes()):
+            label=next((safe_text(x) for x in item.children if isinstance(x,Node) and x.tag=='span'),'') or 'Details'
+            value=safe_text(item)
+            if value.startswith(label):value=value[len(label):].lstrip(' :')
+            fields.append((label,value))
+    return cat_record(title,fields,safe_links(n,allowed_ids))
+def renderer_catalogue(body,route,allowed_ids,infobox,exact):
+    views=[];stack=[];current=None;private=False;order=0
+    def ensure(heading,anchor,fmt='text',key=None):
+        nonlocal order
+        key=key or anchor or 'overview'
+        view=next((v for v in views if v['id']==key),None)
+        if view:return view
+        order+=1;view={'id':key,'heading':heading,'anchor':anchor,'format':fmt,'records':[],'order':order}
+        views.append(view);return view
+    def active():
+        return current or ensure('Overview',None)
+    def put(rec,fmt=None,view=None):
+        if not rec:return
+        v=view or active()
+        if fmt and (v['format']=='text' or v['format']==fmt):v['format']=fmt
+        elif fmt and v['format']!=fmt:v['format']='mixed'
+        v['records'].append(rec)
+    if infobox:
+        v=ensure('Infobox',None,'attributes','infobox')
+        for label,value in infobox.items():put(cat_record(label,[(label,value)]),'attributes',v)
+    seen_exact=set()
+    def walk(n):
+        nonlocal current,private
+        if catalogue_skip(n) or 'wiki-infobox' in n.classes():return
+        if re.fullmatch(r'h[1-6]',n.tag):
+            level=int(n.tag[1]);heading=safe_text(n)
+            stack[:]=[x for x in stack if x[0]<level];stack.append((level,heading))
+            private=any(PRIVATE_HEADING.search(x[1]) or CATALOGUE_SENSITIVE.fullmatch(x[1]) for x in stack)
+            anchor=n.attrs.get('id','');anchor=anchor if ANCHOR.fullmatch(anchor) else None
+            current=None if private else ensure(' / '.join(x[1] for x in stack),anchor,key=anchor or 'heading-'+str(len(views)+1))
+            return
+        if private:return
+        cls=n.classes()
+        # Use exact canonical PC scenes (not all scenes from the party).
+        if route['kind']=='player' and 'session-entry-list' in cls and any(isinstance(c,Node) and 'pc-session-group' in c.classes() for c in n.children):
+            for item in pc_timeline_records(n,allowed_ids):put(item,'cards')
+            return
+        if 'session-entry' in cls and n.tag=='details':
+            # Existing session summary projections carry stable labeled fields.
+            # Use them exactly when the current view matches. Otherwise generic
+            # entry extraction handles all NPC, item, event, chapter, faction,
+            # long-summary and player-summary row structures.
+            v=active()
+            r=next((x for x in exact if x['anchor']==v['anchor'] and x['heading']==v['heading']),None)
+            if r:
+                if v['id'] not in seen_exact:
+                    for row in r['records']:put(row,'cards',v)
+                    seen_exact.add(v['id'])
+            else:put(catalogue_entry(n,allowed_ids),'cards')
+            return
+        if n.tag=='table':
+            for row in catalogue_table(n,allowed_ids):put(row,'table')
+            return
+        if 'dash-recent-group' in cls:
+            parent=active();title=next((safe_text(c) for c in n.children if isinstance(c,Node) and c.tag=='summary'),'Recent records')
+            title=re.sub(r'\s+\d+$','',title);v=ensure(parent['heading']+' / '+title,parent['anchor'],'cards',parent['id']+'-group-'+str(len(views)+1))
+            for item in safe_nodes(n,lambda x:'dash-recent' in x.classes()):
+                rec=dashboard_card(item,allowed_ids);put(rec,'cards',v);put(rec,'cards',parent)
+            return
+        if cls&{'dash-session','dash-chapter','dash-recent'}:
+            put(dashboard_card(n,allowed_ids),'cards');return
+        if 'session-card' in cls:
+            title=labelled(n,'session-card-label');value=labelled(n,'session-card-value')
+            put(cat_record(title,[(title,value)],safe_links(n,allowed_ids)),'cards');return
+        if cls&{'npc-relationship-card','pc-relationship-card','journal-moment','journal-quote','journal-next','entity-field'}:
+            title=labelled(n,'npc-rel-head') or labelled(n,'pc-rel-head') or ('Recorded quote' if 'journal-quote' in cls else 'Recorded moment' if 'journal-moment' in cls else 'Recorded entry')
+            put(cat_record(title,[('Recorded content',safe_text(n))],safe_links(n,allowed_ids)),'cards');return
+        if n.tag in ('ol','ul'):
+            for i,c in enumerate(n.children):
+                if not isinstance(c,Node) or c.tag!='li' or catalogue_skip(c):continue
+                status='Complete' if 'quest-objective-complete' in c.classes() else 'Open' if 'quest-objective-open' in c.classes() else ''
+                value=safe_text(c);fields=[('Objective' if status else 'Recorded entry',value)]
+                if status:fields.insert(0,('Status',status))
+                put(cat_record(('Objective ' if status else 'Entry ')+str(len(active()['records'])+1),fields,safe_links(c,allowed_ids)),'checklist' if status else 'list')
+            return
+        if n.tag=='p' or n.tag=='blockquote':
+            value=safe_text(n)
+            if value:put(cat_record('Recorded text '+str(len(active()['records'])+1),[('Text',value)],safe_links(n,allowed_ids)),'text')
+            return
+        # Generic containers are traversed exactly once. Visible leaf text
+        # (including callout/summary labels not wrapped in p) is retained.
+        raw=clean(' '.join(c for c in n.children if isinstance(c,str)))
+        if raw and n.tag not in ('summary',):put(cat_record('Recorded text '+str(len(active()['records'])+1),[('Text',raw)]),'text')
+        for child in n.children:
+            if isinstance(child,Node):walk(child)
+    walk(body)
+    # Parent headings with only subsections still offer the exact list of
+    # child views, not a false claim of missing content.
+    for v in views:
+        if not v['records']:
+            children=[x for x in views if x is not v and x['heading'].startswith(v['heading']+' / ') and x['records']]
+            if children:
+                v['format']='directory';v['records']=[cat_record(x['heading'].split(' / ')[-1],[('Renderer',x['heading']),('Recorded entries',str(len(x['records'])))]) for x in children]
+    return [v for v in views if v['records']]
+
 def page_record(route,html,root=None,allowed_ids=frozenset()):
     t=Tree();t.feed(html)
     bodies=list(t.root.all(lambda n:'reader-content' in n.classes()))
@@ -219,8 +420,17 @@ def page_record(route,html,root=None,allowed_ids=frozenset()):
     if status or summary or fields:
         text=clean(' '.join([('Recorded status: '+status+'.') if status else '',summary,*[k+': '+v+'.' for k,v in fields.items()]]))
         for piece in reversed(list(chunks(text))):sections.insert(0,{'heading':'Infobox','anchor':None,'date':None,'text':piece})
+    views=renderer_catalogue(b,route,allowed_ids,{**({'Status':status} if status else {}),**({'Overview':summary} if summary else {}),**fields},renderers)
+    if route['kind'] in ('campaignhub','partydashboard'):
+        # Dashboard portrait subtitles and Player column contain personal
+        # identities. Index only privacy-projected catalogue rows, never
+        # flattened dashboard text, including ordinary search.
+        sections=[]
+        for v in views:
+            body=' '.join(row['title']+' '+' '.join(x['label']+': '+x['value'] for x in row['fields']) for row in v['records'])
+            for piece in chunks(body):sections.append({'heading':v['heading'],'anchor':v['anchor'],'date':None,'text':piece})
     check(bool(sections),'No rendered text '+route['slug'])
-    return {'id':route['slug'],'title':title,'campaign':route['campaign'],'kind':route['kind'],'date':date_of(title),'aliases':sorted(set(aliases),key=str.casefold),'status':status,'summary':summary[:1800],'fields':fields,'sections':sections,'images':rendered_images(b,root) if root is not None else [],'renderers':renderers}
+    return {'id':route['slug'],'title':title,'campaign':route['campaign'],'kind':route['kind'],'date':date_of(title),'aliases':sorted(set(aliases),key=str.casefold),'status':status,'summary':summary[:1800],'fields':fields,'sections':sections,'images':rendered_images(b,root) if root is not None else [],'renderers':renderers,'views':views}
 def build(root,expected):
     root=Path(root).resolve();vr=(root/'version.json').read_bytes();v=json.loads(vr)
     check(v.get('audience')=='public-rendered-vault','Only an approved public-rendered release is accepted')
@@ -232,14 +442,14 @@ def build(root,expected):
     check(set(ids)=={r['slug'] for r in search} and len(search)==len(ids),'Search/navigation mismatch')
     check(set(ids)=={p.stem for p in root.glob('n-*.html')},'Rendered route files mismatch')
     check(sum(r['kind']=='dmsummary' for r in routes)==v['dmSummaries'],'DM summary count mismatch')
-    docs=[];excluded=Counter();allowed_ids={r['slug'] for r in routes if r['kind'] in KINDS}
+    docs=[];excluded=Counter();allowed_by_campaign={c:{r['slug'] for r in routes if r['kind'] in KINDS and r['campaign']==c} for c in {r['campaign'] for r in routes}}
     for r in routes:
         if r['kind'] not in KINDS:excluded[r['kind']]+=1;continue
         p=root/(r['slug']+'.html')
         check(not p.is_symlink(),'Symlink in rendered release');h=p.read_text(encoding='utf-8-sig')
         check(f'name="vault-commit" content="{expected}"' in h and 'Read-only wiki' in h,'Not reviewed public rendered page '+r['slug'])
         check('Page needs refinement' not in h and 'Renderer not implemented yet' not in h,'Unrendered page '+r['slug'])
-        docs.append(page_record(r,h,root,allowed_ids))
+        docs.append(page_record(r,h,root,allowed_by_campaign[r['campaign']]))
     docs.sort(key=lambda x:(x['campaign'],x['kind'],x['title'].casefold(),x['id']))
     allowed={d['id']:d for d in docs};relationships=[]
     graphfile=root/'relationship-data.js'
@@ -259,7 +469,7 @@ def main():
     # Only write the two named artifacts. No files are written into a vault or published site.
     a.output.mkdir(parents=True,exist_ok=True)
     raw=jbytes(doc)
-    manifest={'schema':1,'release':doc['release'],'file':'companion-index.json','sha256':digest(raw),'bytes':len(raw),'documents':len(doc['documents']),'sections':sum(len(d['sections']) for d in doc['documents']),'relationships':len(doc['relationships']),'excluded':doc['excluded']}
+    manifest={'schema':1,'catalogueVersion':1,'views':sum(len(d['views']) for d in doc['documents']),'release':doc['release'],'file':'companion-index.json','sha256':digest(raw),'bytes':len(raw),'documents':len(doc['documents']),'sections':sum(len(d['sections']) for d in doc['documents']),'relationships':len(doc['relationships']),'excluded':doc['excluded']}
     (a.output/'companion-index.json').write_bytes(raw);(a.output/'companion-manifest.json').write_bytes(jbytes(manifest))
     print(json.dumps(manifest,indent=2))
 if __name__=='__main__':main()

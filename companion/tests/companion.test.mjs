@@ -81,9 +81,9 @@ test('ambiguous names return choices and no guess',()=>{
  const answer=new CompanionEngine(copy).answer('who',{name:'Cote'});
  assert.equal(answer.kind,'ambiguous');assert.match(answer.text,/Waterdeep/);assert.match(answer.text,/Candlekeep/);
 });
-test('DM summaries, dashboards and personal player fields never indexed',()=>{
- assert.equal(index.excluded.dmsummary,18);assert.equal(index.documents.length,328);
- for(const d of index.documents){assert(!/dmsummary|dashboard|campaignhub/.test(d.kind));assert(!Object.hasOwn(d.fields,'Player'));}
+test('DM summaries and personal player fields excluded; dashboard projections included',()=>{
+ assert.equal(index.excluded.dmsummary,18);assert.equal(index.documents.length,332);
+ for(const d of index.documents){assert(d.kind!=='dmsummary');assert(!Object.hasOwn(d.fields,'Player'));}
  const routes=new Set(docs.keys());for(const e of index.relationships)assert([e.from,e.to,e.source].every(x=>routes.has(x)));
 });
 test('all section citations are real anchors in the published note HTML',async()=>{
@@ -128,8 +128,8 @@ function fakeFetcher(overrides={}){
 }
 test('read-only release loader verifies manifest, exact bytes, campaign and version; rejects stale/corrupt',async()=>{
  const load=createReleaseLoader({fetcher:fakeFetcher()});
- const a=await load(W);assert.equal(a.docs.size,187);assert.equal(await load(W),a);
- const b=await load(C);assert.equal(b.docs.size,141);
+ const a=await load(W);assert.equal(a.docs.size,189);assert.equal(await load(W),a);
+ const b=await load(C);assert.equal(b.docs.size,143);
  await assert.rejects(()=>createReleaseLoader({fetcher:fakeFetcher({'version.json':JSON.stringify({...JSON.parse(version),vaultCommit:'f'.repeat(40)})})})(W),/revisions differ/);
  await assert.rejects(()=>createReleaseLoader({fetcher:fakeFetcher({'companion/waterdeep/catalog.json':'{}'})})(W),/checksum mismatch/);
  const shard=JSON.parse(await readFile(join(folder,'companion-waterdeep.json')));assert(shard.postings);assert.equal(a.index.documents.every(d=>d.campaign===W),true);
@@ -170,7 +170,7 @@ test('signed Discord interaction, invalid signature, unknown server/channel, sha
 
 });
 test('command registration manifest is test-guild scoped by script and response limits are safe',()=>{
- assert.equal(COMMANDS.length,7);assert.equal(new Set(COMMANDS.map(x=>x.name)).size,7);
+ assert.equal(COMMANDS.length,8);assert.equal(new Set(COMMANDS.map(x=>x.name)).size,8);
  const r=discordMessage({text:'a'.repeat(3000),refs:[{id:'n-843892b9ccdf516851621b9d',title:'Cote',anchor:null}]});
  assert(r.content.length<=2000);assert(r.embeds[0].description.includes('/obelisk/'));assert.deepEqual(r.allowed_mentions,{parse:[]});
 });

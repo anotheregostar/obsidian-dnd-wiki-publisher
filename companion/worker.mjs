@@ -35,15 +35,19 @@ export function discordMessage(answer){
       const summary=rec.fields.find(x=>/^(?:summary|description|development|outcome|action|details)$/i.test(x.label));
       const extras=rec.fields.filter(x=>x!==summary).slice(0,3).map(x=>x.label+': '+clip(x.value,80));
       const main=summary?clip(summary.value,260):'';
-      const enriched=answer.cards.detailStyle==='player-review';
-      const details=enriched?rec.fields.slice(0,4).map(x=>x.label+': '+clip(x.value,210)):[main,...extras];
+      const catalogue=answer.cards.detailStyle==='renderer-catalogue',enriched=answer.cards.detailStyle==='player-review';
+      const details=catalogue?rec.fields.map(x=>x.label+': '+x.value):enriched?rec.fields.slice(0,4).map(x=>x.label+': '+clip(x.value,210)):[main,...extras];
+      if(catalogue){
+        const link=(rec.links||[]).find(x=>/^n-[a-f0-9]{24}$/.test(x.id||''));
+        if(link)details.push('Related: ['+esc(link.label||'Wiki note')+']('+citationUrl({id:link.id,anchor:null})+')');
+      }
       if(enriched&&rec.source&&answer.refs.some(r=>r.id===rec.source.id&&r.anchor===rec.source.anchor))details.push('[Source]('+citationUrl(rec.source)+')');
-      const detail=clip(details.filter(Boolean).join('\n')||'See linked wiki record.',enriched?900:420);
+      const detail=clip(details.filter(Boolean).join('\n')||'See linked wiki record.',catalogue?900:enriched?900:420);
       if(name.length+detail.length>budget)break;
       fields.push({name,value:detail,inline:false});budget-=name.length+detail.length;
     }
     if(fields.length){
-      const footer=fields.length===answer.cards.records.length?'All '+fields.length+' recorded entries · full detail in linked wiki':'Showing '+fields.length+' of '+answer.cards.records.length+' · full renderer in linked wiki';
+      const footer=answer.page?'Page '+(answer.page.index+1)+' of '+answer.page.total+' · portions '+answer.page.start+'–'+answer.page.end+' of '+answer.page.totalRows+' · full renderer in wiki':fields.length===answer.cards.records.length?'All '+fields.length+' recorded entries · full detail in linked wiki':'Showing '+fields.length+' of '+answer.cards.records.length+' · full renderer in linked wiki';
       embeds.unshift({title,url,color:0x425d72,fields,footer:{text:footer}});
       remaining-=title.length+footer.length+fields.reduce((n,x)=>n+x.name.length+x.value.length,0);
     }
@@ -53,11 +57,16 @@ export function discordMessage(answer){
     const title=clip(x.caption||'Published campaign artwork',180);remaining-=title.length;
     embeds.push({title,url:citationUrl(x.ref),image:{url:WIKI+x.asset}});
   }
-  return {content:answer.text.length>1800?answer.text.slice(0,1799)+'…':answer.text,allowed_mentions:{parse:[]},...(embeds.length?{embeds}:{})};
+  const p=answer.page;
+  const components=p&&p.total>1&&/^[a-f0-9]{32}$/.test(p.nonce||'')&&['Waterdeep','Candlekeep'].includes(p.campaign)?[{type:1,components:[
+    {type:2,style:2,label:'Previous',custom_id:'obview:'+(p.campaign==='Waterdeep'?'w':'c')+':'+p.nonce+':'+Math.max(0,p.index-1),disabled:p.index===0},
+    {type:2,style:2,label:'Next',custom_id:'obview:'+(p.campaign==='Waterdeep'?'w':'c')+':'+p.nonce+':'+Math.min(p.total-1,p.index+1),disabled:p.index===p.total-1}
+  ]}]:[];
+  return {content:answer.text.length>1800?answer.text.slice(0,1799)+'…':answer.text,allowed_mentions:{parse:[]},...(embeds.length?{embeds}:{}),...(components.length?{components}:{})};
 }
 export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}),synthesizer=createSynthesizer(),now=()=>Date.now(),contexts=createContextStore({clock:now}),questionLogger=createQuestionLogger({clock:now})}={}){
   async function run(body,env,opts,campaign,started){
-    const created=now(),command=body.data.name==='ob-status'?'status':body.data.name,enabled=logEnabled(env);
+    const created=now(),command=opts.pageButton?'ask':body.data.name==='ob-status'?'status':body.data.name,enabled=logEnabled(env);
     let answer,state=null,key=null,revision=null,id=null,chain=null,continuation=false,declined=false,control=command==='status',operation=command==='ask'?'unknown':command;
     let delivery='failed';
     try{
@@ -69,7 +78,8 @@ export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}
       const outcome=await answerConversation(engine,command,{...opts,campaign},previous);
       answer=outcome.answer;state=outcome.state;
       continuation=!!outcome.continuation;declined=!!outcome.declined;control=control||!!outcome.control;
-      if(command==='ask'){
+      if(opts.pageButton){operation='renderer-page';control=true;}
+      else if(command==='ask'){
         const parsed=engine.naturalRoute(opts.question||'',campaign);
         operation=answer.followUp?.intent||parsed.route?.intent||(continuation?previous?.pending?.route?.intent:null)||'evidence';
       }
@@ -116,19 +126,21 @@ export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}
     if(!await verify(req,raw,env.DISCORD_PUBLIC_KEY,now()))return new Response('Invalid signature',{status:401});
     let body;try{body=JSON.parse(raw)}catch{return new Response('Invalid payload',{status:400})}
     if(body.type===1)return json({type:1});
-    if(body.type!==2||!names.has(body.data?.name))return denied('Unsupported command.');
+    const button=body.type===3&&typeof body.data?.custom_id==='string'?/^obview:([wc]):([a-f0-9]{32}):(\d{1,4})$/.exec(body.data.custom_id):null;
+    if(!button&&(body.type!==2||!names.has(body.data?.name)))return denied('Unsupported command.');
     if(!env.DISCORD_APPLICATION_ID||body.application_id!==env.DISCORD_APPLICATION_ID||!/^\d{16,22}$/.test(body.application_id)||!/^[-_A-Za-z0-9.]{16,512}$/.test(body.token||''))return denied('Application configuration mismatch.');
     const config=settings(env),guild=config[body.guild_id];
     if(!body.guild_id||!Object.hasOwn(config,body.guild_id)||!guild||!Object.hasOwn(guild,body.channel_id))return denied('Companion is not enabled in this channel.');
     if(!Array.isArray(body.data.options??[]))return denied('Invalid command options.');
-    const opts=Object.fromEntries((body.data.options||[]).map(o=>[o.name,o.value]));
-    if(Object.entries(opts).some(([k,v])=>!['name','target','date','question','campaign','share','ai'].includes(k)||(k==='share'||k==='ai'?typeof v!=='boolean':typeof v!=='string'||v.length>400)))return denied('Invalid command options.');
+    const opts=button?{question:'Page '+(Number(button[3])+1),campaign:button[1]==='w'?'Waterdeep':'Candlekeep'}:Object.fromEntries((body.data.options||[]).map(o=>[o.name,o.value]));
+    if(Object.entries(opts).some(([k,v])=>!['name','target','date','question','campaign','share','ai','renderer'].includes(k)||(k==='share'||k==='ai'?typeof v!=='boolean':typeof v!=='string'||v.length>400)))return denied('Invalid command options.');
     const configured=guild[body.channel_id];
     const permitted=Array.isArray(configured)?configured:[configured];
     const campaign=opts.campaign||permitted[0];
     if(!['Waterdeep','Candlekeep'].includes(campaign)||!permitted.includes(campaign))return denied('That campaign is not enabled in this channel.');
     // Standard slash replies are deferred immediately; work is bounded and
     // edited into the original response. Private unless player opts in.
+    if(button)opts.pageButton={nonce:button[2],index:Number(button[3])};
     const order=/^\d{16,22}$/.test(body.id||'')?body.id:String(now());
     ctx.waitUntil(run(body,env,opts,campaign,order).catch(()=>{}));
     return json({type:5,data:opts.share===true?{}:{flags:64}});

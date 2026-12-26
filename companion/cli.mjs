@@ -29,5 +29,5 @@ if(command==='chat'){
  rl.close();
 }else{
  const [q,target]=args.join(' ').split(' | ');
- const answer=await engine.answer(command,{campaign:scope,question:q,target,date:command==='recap'?q:null});show(answer);
+ const answer=await engine.answer(command,{campaign:scope,question:q,target,renderer:command==='view'?target:undefined,date:command==='recap'?q:null});show(answer);
 }

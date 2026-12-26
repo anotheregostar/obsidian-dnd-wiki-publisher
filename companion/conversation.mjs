@@ -1,3 +1,4 @@
+import {rendererPage,validPage,VIEW_ID} from './renderer-catalogue.mjs';
 import {sessionDate} from './natural-language.mjs';
 import {normalize,result,ref,words,hasPhrase} from './engine.mjs';
 const PRONOUN=/^(?:it|him|her|he|she|they|them|that|that thing|that person|that item|that npc|that quest|that location|this thing|this person|this item|this npc|this quest|this location|the same one|the same item)$/;
@@ -5,7 +6,7 @@ const CLEAR=/^(?:clear (?:my )?(?:context|conversation|memory)|forget (?:that|my
 const YES=/^(?:yes|yeah|yep|correct|that one|thats right|that s right)$/;
 const NO=/^(?:no|nope|neither|none of those)$/;
 const LAST=/\b(?:then|that session|that day)\b/;
-const SUPPORTED=new Set(['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','topic-clarify']);
+const SUPPORTED=new Set(['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','topic-clarify','render-view']);
 const ids=(engine,campaign,x)=>[...new Set((Array.isArray(x)?x:[]).filter(id=>engine.docs.get(id)?.campaign===campaign))].slice(0,6);
 function clarify(engine,choices,text='Which subject did you mean?'){
   return result(text+'\n'+choices.map((id,i)=>(i+1)+'. '+engine.docs.get(id).title).join('\n'),choices.map(id=>ref(engine.docs.get(id))),'ambiguous');
@@ -30,6 +31,15 @@ function sanitizeRoute(engine,route,campaign){
   return safe;
 }
 function nextState(engine,campaign,answer){
+  if(validPage(answer.page)&&engine.docs.get(answer.page.docId)?.campaign===campaign){
+    if(!/^[a-f0-9]{32}$/.test(answer.page.nonce||''))answer.page.nonce=crypto.randomUUID().replace(/-/g,'');
+    answer.page.campaign=campaign;
+    return {subjects:[answer.page.docId],route:sanitizeRoute(engine,answer.followUp,campaign),pending:null,pageContext:{docId:answer.page.docId,viewId:answer.page.viewId,index:answer.page.index,total:answer.page.total,nonce:answer.page.nonce}};
+  }
+  if(answer.rendererChoice&&engine.docs.get(answer.rendererChoice.docId)?.campaign===campaign){
+    const choices=(answer.rendererChoice.viewIds||[]).filter(x=>VIEW_ID.test(x)).slice(0,6);
+    if(choices.length)return {subjects:[answer.rendererChoice.docId],route:null,pending:null,rendererChoice:{docId:answer.rendererChoice.docId,viewIds:choices}};
+  }
   if(answer.pending){
     const p=answer.pending,choices=ids(engine,campaign,p.choices),route=sanitizeRoute(engine,p.route,campaign);
     if(route&&['name','target','date','topic'].includes(p.slot)&& (choices.length||p.slot==='name'||p.slot==='topic'))return {subjects:[],route:null,pending:{slot:p.slot,route,choices}};
@@ -45,6 +55,30 @@ export async function answerConversation(engine,command,options,previous=null){
   const text=normalize(question),known=ids(engine,campaign,previous?.subjects);
   const label=id=>engine.docs.get(id).title;
   if(command==='ask'&&CLEAR.test(text))return {answer:result('Cleared your short-lived campaign question context. This does not delete any private diagnostic log.'),state:null,control:true,...(previous?.auditChain?{continuation:true,declined:true}:{})};
+  if(command==='ask'){
+    const page=previous?.pageContext,button=options.pageButton,typed=/^(?:next(?: page)?|previous(?: page)?|prev(?: page)?|page \d+)$/.test(text);
+    if(button||typed&&page){
+      const valid=validPage(page)&&engine.docs.get(page.docId)?.campaign===campaign&&/^[a-f0-9]{32}$/.test(page.nonce||'');
+      if(!valid||button&&button.nonce!==page.nonce)return {answer:result('This renderer page expired or belongs to another player. Ask for the renderer again.',[],'invalid'),state:previous,control:true};
+      const target=button?button.index:/^page /.test(text)?Number(text.slice(5))-1:/^(?:previous|prev)/.test(text)?page.index-1:page.index+1;
+      if(!Number.isInteger(target)||target<0||target>=page.total)return {answer:result('That is outside the available renderer pages. Choose a numbered page or use Next/Previous.',[],'invalid'),state:previous,control:true};
+      return finish(engine,campaign,await rendererPage(engine,campaign,page.docId,page.viewId,target,page.nonce),{control:true});
+    }
+    if(button)return {answer:result('This renderer page expired. Ask for the renderer again.',[],'invalid'),state:null,control:true};
+    if(previous?.rendererChoice){
+      const {docId,viewIds}=previous.rendererChoice,d=engine.docs.get(docId);
+      if(d?.campaign===campaign&&Array.isArray(viewIds)){
+        const doc=await engine.fullDocument(d);
+        const options=viewIds.filter(id=>VIEW_ID.test(id)&&doc.views?.some(v=>v.id===id));
+        if(NO.test(text))return {answer:result('No problem. Ask for another renderer when ready.',[],'not-found'),state:null,continuation:true,declined:true};
+        const number=/^(?:option |number |the )?([1-6])$/.exec(text);
+        const exact=options.filter(id=>{const v=doc.views.find(v=>v.id===id);return [normalize(v.heading),normalize(v.heading.split(' / ').at(-1))].includes(text);});
+        const selected=number?options[+number[1]-1]:exact.length===1?exact[0]:null;
+        if(selected)return finish(engine,campaign,await rendererPage(engine,campaign,docId,selected,0),{continuation:true});
+        if(isChoiceText(text))return {answer:result('Choose a renderer by number or exact heading.',[],'ambiguous'),state:previous,continuation:true};
+      }
+    }
+  }
   // A reply to a numbered clarification repeats the original typed operation.
   // Pending state contains no utterance text, just permitted ids and operation fields.
   if(command==='ask'&&previous?.pending){
@@ -111,6 +145,7 @@ export async function answerConversation(engine,command,options,previous=null){
     const parsed=engine.naturalRoute(question,campaign);
     if(parsed.error)return finish(engine,campaign,parsed.error);
     let route=parsed.route;
+    if(route?.intent==='render-view'&&!route.name&&known.length===1&&engine.routeKinds(route,'name')?.includes(engine.docs.get(known[0]).kind))return finish(engine,campaign,await engine.resolveNatural({...route,name:known[0]},campaign,question),{continuation:!!previous?.auditChain});
     if(route?.intent==='missing-subject'&&known.length===1){
       const next={intent:route.operation,name:known[0],...(route.facet?{facet:route.facet}:{})};
       const kinds=engine.routeKinds(next,'name');

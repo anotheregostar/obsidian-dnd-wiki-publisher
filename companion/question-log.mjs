@@ -5,7 +5,7 @@ const ID=/^[a-f0-9]{64}$/;
 const NOTE=/^n-[a-f0-9]{24}$/;
 const ANCHOR=/^read-section-\d+$/;
 const PUBLIC_CAMPAIGNS=new Set(['Waterdeep','Candlekeep']);
-const COMMANDS=new Set(['ask','who','quest','recap','relationships','search','status']);
+const COMMANDS=new Set(['ask','who','quest','recap','relationships','search','status','view']);
 const KINDS=new Set(['lookup','not-found','ambiguous','suggestion','invalid','evidence','search-results','ai-assisted','runtime-error']);
 const bounded=(v,n)=>String(v??'').slice(0,n);
 export function retentionDays(env){
@@ -44,6 +44,7 @@ export function captureQuestion(command,opts){
  else{
   parts.push(opts.question||opts.name||'');
   if(command==='relationships'&&opts.target)parts.push('Target: '+opts.target);
+  if(command==='view'&&opts.renderer)parts.push('Renderer: '+opts.renderer);
  }
  return redact(parts.join('\n'),900);
 }

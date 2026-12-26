@@ -49,7 +49,7 @@ for(const campaign of index.campaigns){
       const relevant=d.sections.filter(s=>/prose summary|session highlights/i.test(s.heading)).slice(0,2);
       for(const s of relevant.length?relevant:[d.sections[0]])retain.add(s);
     }
-    miniDocs.push({...d,fields:typed?d.fields:{},summary:typed?d.summary:'',sections:d.sections.filter(s=>retain.has(s)),images:[],renderers:[]});
+    miniDocs.push({...d,fields:typed?d.fields:{},summary:typed?d.summary:'',sections:d.sections.filter(s=>retain.has(s)),images:[],renderers:[],views:[]});
   }
   const buckets=Array.from({length:32},()=>Object.create(null));
   for(const [word,postings] of Object.entries(shard.postings))buckets[bucketFor(word)][word]=postings;

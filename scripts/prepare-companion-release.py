@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix='obelisk-companion-') as d:
     # Copy the existing validated generated files byte-for-byte.
     shutil.copytree(src,dst)
     qa=json.loads((pathlib.Path(d)/'companion-manifest.json').read_bytes())
-    public={k:qa[k] for k in ('schema','release','documents','sections','relationships','excluded')}
+    public={k:qa[k] for k in ('schema','catalogueVersion','views','release','documents','sections','relationships','excluded')}
     public['campaigns']={c:{'documents':entry['documents'],'catalog':entry['catalog']} for c,entry in qa['campaigns'].items()}
     (dst/'companion-manifest.json').write_text(json.dumps(public,separators=(',',':'))+'\n',encoding='utf8')
     shutil.copytree(pathlib.Path(d)/'companion',dst/'companion')

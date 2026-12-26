@@ -9,12 +9,11 @@ until the owner approves the publication and private Discord test channel.
 - The index is built **after** public release validation, not from private vault
   YAML, Tracking, transcripts, or an unreviewed DM preview. It checks the exact
   public version SHA-256, route and search counts, every rendered page's revision,
-  and a strict kind allowlist. DM summaries, campaign/party dashboards, explicit
-  hidden sections and real-world player-name fields are excluded. Only already
+  and a strict kind allowlist. DM summaries, explicit hidden sections, transcript/player-metadata headings and real-world player-name fields are excluded. In v6 public campaign/party dashboard projections are included without their real-player name columns or portrait subtitles. Only already
   published content participates. Future DM hiding must be implemented upstream
   in the wiki publisher before this index is built.
 - Deterministic slash commands: `/who`, `/quest` (including active/completed),
-  `/recap`, `/relationships`, `/search`, `/ask`, `/ob-status`. Campaign-scoped
+  `/recap`, `/relationships`, `/search`, `/ask`, `/view`, `/ob-status`. Campaign-scoped
   known names/aliases, exact recorded statuses, source-bound timeline dates, and
   directional relationship records. Stored item-note holder is not asserted as
   a verified custody transition. Unknown/ambiguous records abstain or offer
@@ -236,6 +235,62 @@ This feature has been exercised with signed synthetic Discord requests and a
 local SQLite equivalent of D1, including isolation, unanswered/clarification
 grouping, redaction, idempotency, retention and storage failure. Actual D1/Worker
 free-plan limits and runtime have not been verified; no live data collected.
+
+## Shared renderer catalogue and paging (v6)
+
+One catalogue is built from the actual approved public rendered HTML, not from
+raw YAML or a second interpretation of the source vault. Every player-facing
+note kind is included: NPC, player character, quest, event, location, item,
+faction, chapter, session summary, long summary, player journal, campaign hub and
+party dashboard. The current release has **332 eligible notes**, including
+four scoped campaign/party dashboards, and **3,893 source-anchored views**.
+The 18 DM summaries remain excluded. Real player-name columns and portrait
+subtitles in the dashboards, explicit private sections and transcript/player
+metadata headings are excluded from both catalogue and search projections.
+The global Vault Hub remains a link/navigation page; campaign-scoped recipients
+see their authorized campaign hub and party dashboard, not the other campaign.
+Public narrative may still contain names authored in prose; the bot does not
+infer or expose a separate player identity field.
+
+The extractor recognizes published native tables, objective status checklists,
+ordered lists, labeled card/scene/detail structures, item-state fields,
+character quotes and journals, session/PC timeline renderers, campaign/party
+dashboard cards, and authored narrative blocks. Section-only headings group
+their child views; nested record containers are not duplicated as extra rows.
+When a renderer has no structured visual equivalent, preserve the readable
+published text, not a reconstructed or AI-generated fact. Graphs and artwork
+remain native connection previews or published image galleries, with the
+interactive website link. Discord does not execute Obsidian/HTML controls.
+
+- `/view Laeral` (name only) lists available renderers. The optional renderer
+  argument selects a view by headline or a reviewed natural-language alias.
+- “Show the quest checklist for Investigate the Icewind Dale Curse” displays
+  exact open/completed checklist entries. “Show the quest checklist” prompts
+  for the quest and accepts a subsequent name.
+- “Show Cote's relationships” offers the applicable directional relationship
+  views; the player can select by number or exact heading.
+- “Show NPCs renderer for last long summary”, “show key events renderer for
+  session November 21”, “show recent quests”, “show party roster”, “show
+  physical features of Trollskull Manor”, and “show renderers for Jarlaxle” use
+  the same selector. A named latest session, dated session and current campaign
+  dashboard resolve only within the authorized channel's campaign.
+- Values are split into bounded, ordered portions so no middle record is
+  silently dropped to fit Discord message limits. Four portions per native
+  page, with exact source anchors and related public-note links where present.
+  Previous/Next buttons and typed “next page”, “previous page” or “page 3”
+  work within the ten-minute scoped context. Each signed button interaction
+  opens its next ephemeral page for the selecting player and is bound to their
+  authorized guild/channel/campaign, current release, opaque nonce and bounds.
+  Other players or stale/expired selections cannot use it. Without persistent
+  context D1, a Worker cold start may require reopening the renderer.
+- Existing targeted questions and AI safety behavior remain unchanged. The
+  new slash command requires registration in the private test guild; no
+  auto-registration, data publication or live Discord deployment has happened.
+  Full renderer content is stored in the verified on-demand note file, never
+  in the cold catalogue. Rebuild the version-matched v6 public staging pack
+  for the new view index; older packs remain usable for prior typed questions.
+  The private question log treats navigation as a control event and captures
+  view requests when enabled.
 
 ## Build and validate
 

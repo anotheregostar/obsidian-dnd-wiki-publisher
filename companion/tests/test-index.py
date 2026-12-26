@@ -24,6 +24,20 @@ class IndexTests(unittest.TestCase):
   self.assertEqual(r['title'],'Visible scene');self.assertIn({'label':'Session','value':'2026-11-21'},r['fields'])
   self.assertEqual(r['links'],[{'id':allowed,'label':'Public'}])
   self.assertNotIn('SECRET_CANARY',json.dumps(rs));self.assertNotIn('DM_CANARY',json.dumps(rs))
+ def test_shared_renderer_catalogue_extracts_tables_checklists_details_and_excludes_sensitive_content(self):
+  route={'slug':'n-'+'4'*24,'title':'Party','kind':'partydashboard','campaign':'Waterdeep'}
+  allowed='n-'+'2'*24
+  html=('<div class="reader-content"><h2 id="read-section-1">Roster</h2><div class="dash-roster"><p>PLAYER_CANARY</p></div>'
+   '<table><thead><tr><th>Name</th><th>Player</th><th>Level</th></tr></thead><tbody><tr><td><a href="'+allowed+'.html">Hero</a></td><td>PLAYER_CANARY</td><td>5</td></tr></tbody></table>'
+   '<h2 id="read-section-2">Objective checklist</h2><ul class="quest-objective-checklist"><li class="quest-objective-open"><span>☐</span>Find the chest</li><li class="quest-objective-complete"><span>✓</span>Meet Hero</li></ul>'
+   '<h2 id="read-section-3">Activity</h2><div class="session-entry-list"><details class="session-entry"><summary><span class="session-entry-title">Encounter</span></summary><div class="session-entry-inner"><p>Recorded account</p><details><summary>Details</summary><p>Additional context</p></details></div></details><details data-visibility="hidden" class="session-entry"><summary><span class="session-entry-title">HIDDEN_CANARY</span></summary></details></div>'
+   '<h2 id="read-section-4">DM-only notes</h2><p>DM_CANARY</p><h2 id="read-section-5">Player Metadata</h2><p>IDENTITY_CANARY</p></div>')
+  d=m.page_record(route,html,allowed_ids={allowed});v=d['views'];self.assertEqual(len(v),3)
+  self.assertEqual(v[0]['format'],'table');self.assertEqual([f['label'] for f in v[0]['records'][0]['fields']],['Name','Level'])
+  self.assertEqual(v[1]['format'],'checklist');self.assertEqual(len(v[1]['records']),2)
+  self.assertEqual(v[1]['records'][0]['fields'][0],{'label':'Status','value':'Open'})
+  self.assertEqual(len(v[2]['records']),1);self.assertIn('Additional context',json.dumps(v[2]))
+  for canary in ('PLAYER_CANARY','HIDDEN_CANARY','DM_CANARY','IDENTITY_CANARY'):self.assertNotIn(canary,json.dumps(d))
  def test_private_preview_rejected_before_loading_notes(self):
   with tempfile.TemporaryDirectory() as folder:
    p=pathlib.Path(folder);(p/'version.json').write_text(json.dumps({'audience':'dm','vaultCommit':'1'*40}))

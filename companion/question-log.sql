@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS companion_question_log (
   created_ms INTEGER NOT NULL,
   campaign TEXT NOT NULL CHECK(campaign IN ('Waterdeep','Candlekeep')),
   revision TEXT,
-  command TEXT NOT NULL CHECK(command IN ('ask','who','quest','recap','relationships','search','status')),
+  command TEXT NOT NULL CHECK(command IN ('ask','who','quest','recap','relationships','search','status','view')),
   question TEXT NOT NULL CHECK(length(question)<=900),
   operation TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK(outcome IN ('answered','clarification','unanswered','evidence-only','search-results','ai-assisted','restricted','invalid','declined','control','runtime-error','delivery-failed')),

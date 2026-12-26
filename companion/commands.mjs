@@ -8,5 +8,6 @@ export const COMMANDS=[
  {name:'recap',description:'Read the latest or a selected session summary',options:[str('date','Session date YYYY-MM-DD (optional)',false),campaign,share]},
  {name:'relationships',description:'Look up directed recorded relationships',options:[str('name','First entity'),str('target','Second entity (optional)',false),campaign,share]},
  {name:'search',description:'Search the published campaign records',options:[str('question','Keywords or question'),campaign,share]},
+ {name:'view',description:'Show a published note renderer or list its available views',options:[str('name','Entity, dashboard, or last session'),str('renderer','Renderer name (omit to list available views)',false),campaign,share]},
  {name:'ob-status',description:'Show which wiki release Companion is using',options:[campaign,share]}
 ].map(c=>({type:1,...c}));
