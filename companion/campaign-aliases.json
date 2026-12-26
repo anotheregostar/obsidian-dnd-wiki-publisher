@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "aliases": [
+    {"campaign":"Waterdeep","kind":"item","target":"Stone of Golorr","names":["the Stone","Stone","Golorr"],"basis":"Owner-approved party shorthand; alias is not a new canon fact."},
+    {"campaign":"Waterdeep","kind":"item","target":"Dragonstaff of Ahghairon","names":["Dragonstaff","the Dragonstaff"],"basis":"Short form of the published item title."},
+    {"campaign":"Waterdeep","kind":"quest","target":"Find the Dragonstaff of Ahghairon","names":["Dragonstaff quest","staff quest","staff"],"basis":"Quest-specific shorthand; never used for the item itself."},
+    {"campaign":"Waterdeep","kind":"quest","target":"Find the Stone of Golorr","names":["Stone quest","Golorr quest"],"basis":"Quest-specific shorthand of the published title."},
+    {"campaign":"Waterdeep","kind":"npc","target":"Jarlaxle","names":["JB Nevercott","J.B. Nevercott","Captain Zardoz Zord","Zardoz Zord","Captain Zord","Zord"],"basis":"Published Jarlaxle overview identifies these personas; public rendered links use the names for that NPC."},
+    {"campaign":"Waterdeep","kind":"location","target":"Trollskull Manor","names":["our tavern","our manor","Trollskull Manor tavern"],"basis":"Published manor overview records it as the party headquarters. Unqualified 'tavern' is not assumed."},
+    {"campaign":"Waterdeep","kind":"npc","target":"Laeral Silverhand","names":["Laeral"],"basis":"Short form of published title; not a disguised persona."},
+    {"campaign":"Candlekeep","kind":"player","target":"Old Tsu","names":["Tsu"],"basis":"Short form of the published player-character title."},
+    {"campaign":"Candlekeep","kind":"item","target":"Wand of Polymorph (Damaged)","names":["Wand of Polymorph","Polymorph Wand"],"basis":"Short/alternate form of the published item title."}
+  ]
+}

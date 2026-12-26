@@ -1,0 +1,20 @@
+name = "obelisk-companion"
+main = "worker.mjs"
+compatibility_date = "2026-12-25"
+[vars]
+AI_ENABLED = "false"
+AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+AI_FREE_PLAN_CONFIRMED = "false"
+# DISCORD_APPLICATION_ID = "your application id"
+# DISCORD_PUBLIC_KEY = "your public interaction-verification key"
+# COMPANION_CHANNELS = '{"guild-id":{"channel-id":"Waterdeep"}}'
+# DB can hold short-lived context even with AI disabled; apply context.sql and budget.sql.
+# [triggers]
+# crons = ["*/15 * * * *"]
+# Enable only after checking a Workers Free account and testing retrieval/quality.
+# [ai]
+# binding = "AI"
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "companion-budget"
+# database_id = "your-database-id"

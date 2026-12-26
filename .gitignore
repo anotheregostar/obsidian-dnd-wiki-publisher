@@ -7,3 +7,6 @@ coverage/
 .env*
 
 baseline-source/
+
+__pycache__/
+*.pyc

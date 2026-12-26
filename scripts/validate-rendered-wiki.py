@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 HTML=re.compile(r'(?:n-[a-f0-9]{24}|index|search|sessions|saved)\.html')
 ASSET=re.compile(r'assets/[a-f0-9]{64}\.(?:png|webp)')
-STATIC=re.compile(r'[a-z][a-z0-9-]*\.(?:js|css)|version\.json|\.nojekyll')
+STATIC=re.compile(r'[a-z][a-z0-9-]*\.(?:js|css)|version\.json|companion-manifest\.json|companion/[a-z0-9-]+/(?:catalog|bucket-(?:[0-9]|[12][0-9]|3[01])|note-n-[a-f0-9]{24})\.json|\.nojekyll')
 class Page(HTMLParser):
  def __init__(self):
   super().__init__(convert_charrefs=True); self.ids=set();self.refs=[]
@@ -20,6 +20,64 @@ class Page(HTMLParser):
     self.refs.append((name,value))
    elif name=='srcset':
     self.refs.extend(('src',part.strip().split(' ')[0]) for part in value.split(',') if part.strip())
+def validate_companion(files,pages,version):
+ # Optional release pack. Each small catalog, posting bucket and full note is
+ # digest-bound to the approved public wiki revision and checked for safe routes.
+ names={n for n in files if n.startswith('companion-') or n.startswith('companion/')}
+ if not names:return
+ if 'companion-manifest.json' not in names:raise SystemExit('Missing Companion manifest')
+ manifest=json.loads(files['companion-manifest.json'].read_bytes())
+ if manifest.get('schema')!=1 or version.get('audience')!='public-rendered-vault':raise SystemExit('Invalid Companion policy')
+ if manifest['release']['vaultCommit']!=version['vaultCommit'] or manifest['release']['versionSha256']!=hashlib.sha256(files['version.json'].read_bytes()).hexdigest():raise SystemExit('Companion release mismatch')
+ nav=json.loads(files['navigation-index.js'].read_text(encoding='utf-8-sig').split('=',1)[1].strip().removesuffix(';'))
+ allowed={'npc','player','quest','event','location','item','faction','chapter','sessionsummary','longsummary','playersummary'}
+ routes={r['slug']:r for r in nav['routes'] if r['kind'] in allowed}
+ expected={'companion-manifest.json'};seen=set();num=0
+ def read_asset(meta,prefix):
+  name=meta['file']
+  if not name.startswith(prefix) or name in expected or name not in names or not STATIC.fullmatch(name):raise SystemExit('Unsafe Companion asset')
+  expected.add(name);raw=files[name].read_bytes()
+  if len(raw)!=meta['bytes'] or hashlib.sha256(raw).hexdigest()!=meta['sha256']:raise SystemExit('Companion asset checksum mismatch')
+  return json.loads(raw)
+ for campaign,entry in manifest['campaigns'].items():
+  prefix='companion/'+campaign.lower()+'/'
+  if entry['catalog']['file']!=prefix+'catalog.json':raise SystemExit('Unexpected catalog route')
+  data=read_asset(entry['catalog'],prefix)
+  if data['schema']!=1 or data['release']!=manifest['release'] or data['campaigns']!=[campaign] or len(data['documents'])!=entry['documents']:raise SystemExit('Companion catalog scope mismatch')
+  ids=set();directory=[];asset_names=set()
+  for di,d in enumerate(data['documents']):
+   r=routes.get(d['id'])
+   if d['id'] in seen or not r or any(d[k]!=r[k] for k in ('campaign','kind','title')) or d['campaign']!=campaign:raise SystemExit('Unexpected Companion document')
+   seen.add(d['id']);ids.add(d['id'])
+   filename=prefix+'note-'+d['id']+'.json';asset_names.add(filename)
+   full=read_asset(data['assets'][filename],prefix)
+   if any(full[k]!=d[k] for k in ('id','title','kind','campaign','status','aliases','date')):raise SystemExit('Companion summary does not match note')
+   if d.get('images') or d.get('renderers'):raise SystemExit('Cold catalog unexpectedly includes artwork or full renderers')
+   refs=pages[d['id']+'.html'].refs
+   for image in full.get('images',[]):
+    asset=image['asset']
+    if not ASSET.fullmatch(asset) or asset not in files or ('src',asset) not in refs:raise SystemExit('Companion image is not an approved rendered asset')
+   for renderer in full.get('renderers',[]):
+    if d['kind']!='sessionsummary' or (renderer['anchor'] is not None and renderer['anchor'] not in pages[d['id']+'.html'].ids):raise SystemExit('Invalid Companion renderer anchor')
+    for rec in renderer['records']:
+     if not isinstance(rec['title'],str) or not rec['title']:raise SystemExit('Invalid Companion render record')
+     if any(link['id'] not in routes or ('href',link['id']+'.html') not in refs for link in rec.get('links',[])):raise SystemExit('Non-visible or missing Companion render link')
+   if d['kind'] in ('npc','player','faction','quest','item'):
+    if any(full[k]!=d[k] for k in ('fields','summary')):raise SystemExit('Typed Companion metadata mismatch')
+   elif d['fields'] or d['summary']:raise SystemExit('Catalog retains unnecessary narrative metadata')
+   if any(section not in full['sections'] for section in d['sections']):raise SystemExit('Catalog section not present in full note')
+   for si,section in enumerate(full['sections']):
+    if section['anchor'] is not None and section['anchor'] not in pages[d['id']+'.html'].ids:raise SystemExit('Missing Companion section anchor')
+    directory.append([di,si,int(bool(section.get('money'))),int(section['heading']=='Infobox')])
+  if directory!=data['directory']:raise SystemExit('Companion section directory mismatch')
+  if any(not all(e[k] in ids for k in ('source','from','to')) or e['campaign']!=campaign for e in data['relationships']):raise SystemExit('Non-visible Companion relationship')
+  for i in range(32):
+   filename=prefix+'bucket-'+str(i)+'.json';asset_names.add(filename);bucket=read_asset(data['assets'][filename],prefix)
+   if any(not isinstance(post,list) or any(not isinstance(j,int) or j<0 or j>=len(directory)*2 for j in post) for post in bucket.values()):raise SystemExit('Invalid Companion search posting')
+  if asset_names!=set(data['assets']):raise SystemExit('Unexpected Companion asset manifest entry')
+  num+=len(ids)
+ if names!=expected or seen!=set(routes) or num!=manifest['documents']:raise SystemExit('Companion publication coverage mismatch')
+ print('Companion: '+str(num)+' published player-facing notes, exact source anchors and segmented release integrity verified')
 def main():
  p=argparse.ArgumentParser()
  p.add_argument('directory',type=Path);p.add_argument('--expected-vault-commit');p.add_argument('--max-bytes',type=int,default=850_000_000)
@@ -42,6 +100,7 @@ def main():
  version=json.loads(files['version.json'].read_text(encoding='utf-8-sig'))
  if a.expected_vault_commit and version.get('vaultCommit')!=a.expected_vault_commit:raise SystemExit('Vault commit mismatch')
  if version.get('htmlPages')!=len(pages):raise SystemExit('Version page count mismatch')
+ validate_companion(files,pages,version)
  n=0;used=set()
  for page,parser in pages.items():
   for kind,ref in parser.refs:
