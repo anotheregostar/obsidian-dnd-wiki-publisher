@@ -10,3 +10,9 @@ baseline-source/
 
 __pycache__/
 *.pyc
+
+# Private Companion diagnostic exports must never be committed.
+question-log.json
+question-log.csv
+question-review.html
+companion-private-questions/

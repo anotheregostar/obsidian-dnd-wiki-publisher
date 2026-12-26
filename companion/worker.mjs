@@ -2,6 +2,7 @@ import {createReleaseLoader,citationUrl,WIKI} from './release.mjs';
 import {createSynthesizer} from './ai.mjs';
 import {COMMANDS} from './commands.mjs';
 import {answerConversation,createContextStore} from './conversation.mjs';
+import {createQuestionLogger,logEnabled,auditNotice,auditOutcome,eventId} from './question-log.mjs';
 const names=new Set(COMMANDS.map(c=>c.name));
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const denied=text=>json({type:4,data:{content:text,flags:64,allowed_mentions:{parse:[]}}});
@@ -54,29 +55,58 @@ export function discordMessage(answer){
   }
   return {content:answer.text.length>1800?answer.text.slice(0,1799)+'…':answer.text,allowed_mentions:{parse:[]},...(embeds.length?{embeds}:{})};
 }
-export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}),synthesizer=createSynthesizer(),now=()=>Date.now(),contexts=createContextStore({clock:now})}={}){
+export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}),synthesizer=createSynthesizer(),now=()=>Date.now(),contexts=createContextStore({clock:now}),questionLogger=createQuestionLogger({clock:now})}={}){
   async function run(body,env,opts,campaign,started){
-    let answer,state=null,key=null,revision=null;
+    const created=now(),command=body.data.name==='ob-status'?'status':body.data.name,enabled=logEnabled(env);
+    let answer,state=null,key=null,revision=null,id=null,chain=null,continuation=false,declined=false,control=command==='status',operation=command==='ask'?'unknown':command;
+    let delivery='failed';
     try{
-      const engine=await loader(campaign);
-      const command=body.data.name==='ob-status'?'status':body.data.name;
-      revision=engine.index.release.versionSha256;
       key=await contexts.keyFor({guild:body.guild_id,channel:body.channel_id,user:body.member?.user?.id||body.user?.id,campaign});
+      if(enabled){id=await eventId(key,body.id);chain=id;}
+      const engine=await loader(campaign);
+      revision=engine.index.release.versionSha256;
       const previous=await contexts.read(env.DB,key,revision);
       const outcome=await answerConversation(engine,command,{...opts,campaign},previous);
       answer=outcome.answer;state=outcome.state;
+      continuation=!!outcome.continuation;declined=!!outcome.declined;control=control||!!outcome.control;
+      if(command==='ask'){
+        const parsed=engine.naturalRoute(opts.question||'',campaign);
+        operation=answer.followUp?.intent||parsed.route?.intent||(continuation?previous?.pending?.route?.intent:null)||'evidence';
+      }
+      // Link only replies that really fill a clarification slot; a new unrelated
+      // question starts a new chain. Context holds only a random-looking event
+      // key for this short-lived chain, never log text or an account identifier.
+      if(enabled&&continuation&&/^[a-f0-9]{64}$/.test(previous?.auditChain||''))chain=previous.auditChain;
+      else continuation=false;
       if(command==='ask'&&answer.kind==='evidence'&&opts.ai!==false)answer=await synthesizer(env,opts.question,answer,engine.index.release.versionSha256,body.member?.user?.id||body.user?.id||'unknown');
-      // Revalidate the current published revision immediately before replying.
-      // A visibility change during inference must not leak an old answer.
+      // Revalidate immediately before delivering or retaining a response derived
+      // from the release, to prevent stale visibility from leaking.
       const current=await loader(campaign);
       if(current!==engine||current.index.release.versionSha256!==engine.index.release.versionSha256)throw Error('Wiki changed');
-    }catch{key=null;answer={text:'The Companion index is unavailable or no longer matches the current wiki release. Please open the wiki directly; I won’t serve potentially stale answers. '+WIKI,refs:[]};}
-    const response=await fetcher('https://discord.com/api/v10/webhooks/'+body.application_id+'/'+body.token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(discordMessage(answer))});
-    // Do not log raw queries, interaction tokens or campaign excerpts.
-    if(response.ok&&key)await contexts.write(env.DB,key,revision,state,started);
-    else if(!response.ok)console.warn('Discord response failed',response.status);
+    }catch{
+      answer={kind:'runtime-error',text:'The Companion index is unavailable or no longer matches the current wiki release. Please open the wiki directly; I won’t serve potentially stale answers. '+WIKI,refs:[]};
+      state=null;
+    }
+    if(enabled&&!id){id=await eventId(key,body.id);chain=id;}
+    let message;
+    try{
+      message=discordMessage(answer);
+      if(enabled)message.content=auditNotice(env)+message.content;
+      const response=await fetcher('https://discord.com/api/v10/webhooks/'+body.application_id+'/'+body.token+'/messages/@original',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(message)});
+      if(response.ok)delivery='delivered';
+      else console.warn('Discord response failed',response.status);
+    }catch{console.warn('Discord delivery failed');}
+    // Never write raw queries, tokens, user IDs or answer excerpts to console.
+    // Explicit private D1 logging is independent of Discord reply success.
+    if(enabled){
+      const data={eventId:id,chainId:chain,created,campaign,revision,command,opts,operation,answer,state,delivery,continuation,declined,control:control&&!declined};
+      let saved=false;try{saved=await questionLogger.write(env,data);}catch{/* Diagnostics must not break normal answers. */}
+      if(!saved)console.warn('Companion private diagnostic write failed');
+      if(saved&&state&&auditOutcome(data)==='clarification')state.auditChain=chain;
+    }
+    if(delivery==='delivered'&&key&&revision)await contexts.write(env.DB,key,revision,state,started);
   }
-  return {async scheduled(_event,env,ctx){ctx.waitUntil(contexts.cleanup(env.DB));},async fetch(req,env,ctx){
+  return {async scheduled(_event,env,ctx){ctx.waitUntil(contexts.cleanup(env.DB));ctx.waitUntil(questionLogger.cleanup(env));},async fetch(req,env,ctx){
     if(new URL(req.url).pathname!=='/interactions'||req.method!=='POST')return new Response('Not found',{status:404});
     if(Number(req.headers.get('content-length'))>24000)return new Response('Too large',{status:413});
     if(!req.body)return new Response('Missing body',{status:400});

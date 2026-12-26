@@ -37,7 +37,7 @@ until the owner approves the publication and private Discord test channel.
 - Optional Cloudflare Workers AI synthesis (Gemma 4 26B by default; configurable allowlist also includes GLM-4.7-Flash for later testing) is **off by default**. Any other model setting fails closed.
   Only complex `/ask` queries can invoke it; users can opt out with `ai:false`.
   It receives a bounded question and a few player-approved excerpts; no tool
-  calls, no stored model output, no raw Discord history. Reasoning disabled,
+  calls, no stored model output in the AI path, no raw Discord history. A separately enabled private diagnostics log may retain a bounded response preview as documented below. Reasoning disabled,
   max 500 completion tokens, JSON claim/citation protocol, valid evidence IDs
   required, no model-generated URLs. Verified links are not proof that a
   generated claim is semantically correct; compare real model quality before use.
@@ -97,7 +97,7 @@ This initial natural-language expansion did not change the index format; the v3 
   and "Show me his pictures" reuse the previous resolved subject or operation.
   Context expires after 10 minutes and is isolated by hashed user, channel,
   guild, campaign and public release. It stores structured IDs and operations,
-  not raw questions, answers or Discord history. "Clear context" resets it.
+  not raw questions, answers or Discord history. The opt-in private diagnostics database below is separate from this short-lived context. "Clear context" resets it.
   Without D1, context is bounded in-memory and may disappear on a cold start.
   To persist it across Worker instances, apply `context.sql` to the DB binding;
   this works with AI disabled. Optionally configure the expiry cron in the sample
@@ -162,6 +162,80 @@ The v4 pack rebuild projects exact visible PC timeline groups and scene rows;
 the existing public wiki pages and images are byte-identical in staging. The
 v4 code can still read old packs using text excerpts, but rebuild the version-
 matched Companion assets for full timeline cards.
+
+## Private question-resolution diagnostics (v5)
+
+This is an operator-only quality-improvement tool, **disabled by default** until
+the owner sets up the private storage and informs the party. It logs every
+authorized Companion question/command with the original phrasing (best-effort
+redacted), campaign, timestamp, matching published revision, operation,
+resolution method, outcome, limited answer preview, public source note IDs,
+card/image counts, elapsed response time and delivery status.
+
+- Never reads or records ordinary Discord channel or DM messages, Discord
+  names, user/guild/channel IDs, interaction tokens, or unpublished campaign
+  content. A deduplicated event key and short-lived per-clarification chain key
+  group replies without exposing player identities. Never prints question text
+  to console. Invalid signatures or unauthorized channel requests are rejected
+  before logging. Questions are not sent to AI by this feature.
+- An explicit clarification chain distinguishes pending, resolved after
+  clarification, declined and unresolved after ten minutes. A separate new
+  question cannot close an unrelated chain. Ordinary follow-up questions after
+  an answer are independent questions. If context storage was unavailable or
+  expired, a later reply may not be linkable. A delivered deterministic answer
+  is not necessarily factually correct. Search results, evidence-only, AI
+  assistance, invalid/restricted requests and runtime/delivery failures are
+  classified separately, so they do not distort the unanswered count.
+- Best-effort redaction removes recognizable credentials, mentions, identifiers,
+  email/phone and URLs. Players should avoid sharing personal details in bot
+  questions; no automatic sanitizer guarantees removal of all volunteered
+  private text. Responses include a visible logging/retention notice when enabled.
+  Clearing short-lived context does not clear the diagnostics database.
+- The separate `QUESTION_LOG` D1 database is only accessible to authorized
+  Cloudflare account operators, not the public website, Discord players or
+  GitHub. Configure `QUESTION_LOG_ENABLED=true`, `QUESTION_LOG_NOTICE_ACKNOWLEDGED=true`
+  only after player notice and `question-log.sql` are in place. Keep the
+  context DB binding separate. If logging fails, bot answers still work;
+  the console shows only a generic diagnostic error. No automatic ingestion
+  of failed log writes is promised.
+- Default 30-day retention, configurable within 7–90 days. Configure the
+  15-minute scheduled cleanup; expiration continues while the DB remains
+  bound even if capture is turned off. If removing the DB binding entirely,
+  delete or purge the old private database separately. Exports are private
+  files and do not automatically expire. Store them outside the source repo
+  and never publish them to the wiki; delete exports when no longer needed.
+
+### Review and export (owner/admin only)
+
+The database has a `companion_question_review` view for one row per question
+chain and `companion_question_log` for every authorized question/response turn.
+Example SQL for the D1 console:
+```sql
+SELECT original_question, final_outcome, review_status, final_preview, turns
+FROM companion_question_review
+WHERE review_status IN ('unanswered','unresolved-clarification','evidence-only',
+                        'runtime-error','delivery-failed')
+ORDER BY last_ms DESC;
+```
+
+For a private local interactive review and spreadsheet, export retained rows
+with the Workers CLI from an authorized account, then run the offline utility
+(the paths below are illustrative; use a new private directory outside the repo):
+```bash
+wrangler d1 execute companion-private-questions --remote --json --command "SELECT * FROM companion_question_log ORDER BY created_ms, seq" > /private/question-log.json
+node companion/audit-report.mjs /private/question-log.json /private/review
+```
+It creates `question-review.html` (search, campaign/outcome filters, expandable
+clarification chains and source links) and `question-log.csv` (every event with
+chain status). The HTML defaults to needing better answers or technical review.
+Both work offline; source links open the existing public wiki only if clicked.
+The exporter escapes untrusted HTML and neutralizes spreadsheet formula prefixes.
+It refuses writing inside the source repo or overwriting a prior export.
+
+This feature has been exercised with signed synthetic Discord requests and a
+local SQLite equivalent of D1, including isolation, unanswered/clarification
+grouping, redaction, idempotency, retention and storage failure. Actual D1/Worker
+free-plan limits and runtime have not been verified; no live data collected.
 
 ## Build and validate
 

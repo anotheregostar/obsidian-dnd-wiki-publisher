@@ -294,7 +294,7 @@ export function executePlayerQuestion(e,r,c){
     rewards:'Do you want promised versus received quest rewards, or the latest session loot? Reply “reward review” or “last session loot”.',
     items:'Do you mean item holders across the campaign or the party’s recorded inventory? Reply “all item holders” or “party inventory”.'
    };
-   return result(prompts[r.facet]||'What would you like to know about this topic?',[],'ambiguous');
+   return result(prompts[r.facet]||'What would you like to know about this topic?',[],'ambiguous',{pending:{slot:'topic',route:{intent:'topic-clarify',facet:r.facet},choices:[]}});
   }
   case 'missing-subject':{
    const next={intent:r.operation,...(r.facet?{facet:r.facet}:{})};

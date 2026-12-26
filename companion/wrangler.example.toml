@@ -5,6 +5,9 @@ compatibility_date = "2026-12-25"
 AI_ENABLED = "false"
 AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 AI_FREE_PLAN_CONFIRMED = "false"
+QUESTION_LOG_ENABLED = "false"
+QUESTION_LOG_NOTICE_ACKNOWLEDGED = "false"
+QUESTION_LOG_RETENTION_DAYS = "30"
 # DISCORD_APPLICATION_ID = "your application id"
 # DISCORD_PUBLIC_KEY = "your public interaction-verification key"
 # COMPANION_CHANNELS = '{"guild-id":{"channel-id":"Waterdeep"}}'
@@ -18,3 +21,10 @@ AI_FREE_PLAN_CONFIRMED = "false"
 # binding = "DB"
 # database_name = "companion-budget"
 # database_id = "your-database-id"
+
+# Optional PRIVATE diagnostics database, separate from context/AI budget and public data.
+# Apply question-log.sql before enabling and inform players of logging/retention.
+# [[d1_databases]]
+# binding = "QUESTION_LOG"
+# database_name = "companion-private-questions"
+# database_id = "your-private-database-id"
