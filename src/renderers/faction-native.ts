@@ -33,7 +33,7 @@ export async function renderProjectedFaction(note:ProjectedNote,tail:string,c:En
  const label=(a:FactionAccount)=>a.contextOnly?(a.kind==='overview'?'Recorded overview context':a.kind==='scene'?'Related scene (context only)':'Related faction development (context only)'):a.stored?'Stored faction-note reference':a.kind==='event'?'Faction event account':a.kind==='milestone'?'Faction milestone':'Faction development';
  const meta=async(a:FactionAccount)=>a.metadata.length?'<div class="entity-detail-grid">'+(await Promise.all(a.metadata.map(async m=>'<div class="entity-field"><span>'+esc(m.label)+'</span><div>'+await value(m.value)+'</div></div>'))).join('')+'</div>':'';
  const account=async(a:FactionAccount,heading=true)=>'<div class="faction-account">'+(heading?'<strong>'+esc(label(a))+'</strong>':'')+
-  (a.event&&heading?'<div>'+c.dateLink(a.event,a.event.title)+'</div>':a.eventRef&&heading?'<div>'+await value(a.eventRef)+'</div>':'')+await value(a.text)+await meta(a)+'</div>';
+  (a.event&&heading?'<div>'+c.dateLink(a.event,a.event.title)+'</div>':a.eventRef&&heading?'<div>'+await value(a.eventRef)+'</div>':'')+await value(a.text)+(a.metadata.length?fold('Details',await meta(a)):'')+'</div>';
  const image=await renderCarousel(note,c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):'<aside class="infobox">'+image+await bullets([['Faction type',d.faction_type],['Alignment',d.alignment],['Influence',d.influence_scope],['Status',d.status]])+'</aside>';
  if(!c.nativeInfobox&&!image&&has(d.primary_image))html+='<p class="journal-empty">Illustration unavailable in this preview.</p>';
@@ -70,10 +70,9 @@ export async function renderProjectedFaction(note:ProjectedNote,tail:string,c:En
  html+=section('Significant Faction Activity',history,'cyan');
  let roles='';const filters:{key:string;label:string;count:number}[]=[];
  for(const g of model.roles){
-  if(!g.actions.some(a=>!a.context))continue;
   const key='actor-'+filters.length;filters.push({key,label:g.actor.title,count:1});
   let actions='';
-  const days=[...new Set(g.actions.filter(a=>!a.context).map(a=>a.date))];
+  const days=[...new Set(g.actions.map(a=>a.date))];
   for(const day of days){
    const dated=g.actions.filter(a=>a.date===day),direct=dated.filter(a=>!a.context),contextual=dated.filter(a=>a.context);
    const renderAction=async(a:typeof dated[number])=>'<div class="faction-account">'+(a.context?'<p class="npc-source-label">Related Event account (not membership)'+(a.event?' · '+c.dateLink(a.event,a.event.title):'')+'</p>':'')+await value(a.text)+'</div>';

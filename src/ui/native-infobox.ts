@@ -43,7 +43,7 @@ export async function renderNativeInfobox(note:ProjectedNote,c:Ctx,image:string)
   if(mode==='chips'&&Array.isArray(v))return '<div class="native-info-chips">'+(await Promise.all(v.filter(has).map(async v=>'<span class="native-info-chip">'+await c.value(v)+'</span>'))).join('')+'</div>';
   return c.value(v);
  };
- const rows=async(items:Row[])=>(await Promise.all(items.filter(([,key])=>has(d[key])).map(async([label,key,mode])=>'<div class="native-info-row"><span>'+esc(label)+'</span><div>'+await renderValue(d[key],mode)+'</div></div>'))).join('');
+ const rows=async(items:Row[])=>(await Promise.all(items.filter(([,key])=>has(d[key])&&!(key==='age_group'&&has(d.age))).map(async([label,key,mode])=>'<div class="native-info-row"><span>'+esc(label)+'</span><div>'+await renderValue(d[key],mode)+'</div></div>'))).join('');
  const groups=await Promise.all(details[k].map(async([label,items])=>{const content=await rows(items);return content?'<div class="native-info-group"><div class="native-info-group-title">'+esc(label)+'</div>'+content+'</div>':'';}));
  const linked=await rows(k==='location'?[['Sub-locations','sub_locations','chips'],['Notable locations','notable_locations','chips'],['Notable NPCs','notable_npcs','chips'],['Notable items','notable_items','chips'],['Notable events','notable_events','chips'],...related]:related);
  const status=has(d.status)?await c.value(d.status):'';

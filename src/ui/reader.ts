@@ -174,6 +174,20 @@ body:has(.reader-shell){max-width:none;margin:0;padding:0;background:var(--wiki-
 .faction-activity-table th:nth-child(2){width:24%}
 .character-profile-stack .callout{overflow:hidden}
 @media(max-width:650px){.reader-content .event-reading-card{padding:12px}}
+
+.reader-title{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+.reader-title .reader-eyebrow{grid-column:1/-1}
+.reader-title h1{margin:3px 0 4px}
+.reader-title-actions{justify-content:flex-end}
+.character-profile-stack .entity-field>span,.character-card .entity-field>span{display:inline}
+.character-profile-stack .entity-field>span:after,.character-card .entity-field>span:after{content:': '}
+.character-profile-stack .entity-field>div,.character-card .entity-field>div{display:inline}
+.character-profile-stack .entity-field>div>p:first-child,.character-card .entity-field>div>p:first-child{display:inline}
+.character-profile-stack li>p:first-of-type,.character-card li>p:first-of-type{display:inline}
+.character-profile-stack li,.character-card li{margin:3px 0}
+.faction-activity-table .faction-account{padding:0;border:0}
+.faction-activity-table .faction-account>p{margin:0}
+@media(max-width:650px){.reader-title{grid-template-columns:1fr}.reader-title-actions{justify-content:flex-start}}
 `+journalListCss;
 
 export const characterTimelineScript=String.raw`

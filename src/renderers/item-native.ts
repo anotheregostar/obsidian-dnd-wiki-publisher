@@ -33,9 +33,9 @@ const labels:Record<string,string>={custody:'Custody',use:'Use',outcome:'Acquisi
 const stateLabel:Record<string,string>={identification:'Identification',attunement:'Attuned to',location:'Last known location',condition:'Condition',active_powers:'Active powers'};
 function sessionCell(note:ProjectedNote,date:string,c:EntityPageContext){
  const target=c.notes.filter(n=>n.data.type==='sessionsummary'&&n.data.campaign===note.data.campaign&&String(n.data.session_date)===date&&n.path==='1-Campaigns/'+note.data.campaign+'/1 - Session Summaries/'+date+'/'+note.data.campaign+' '+date+' Session Summary.md');
- return target.length===1?{date:c.dateLink(target[0],formatDate(date)),chapter:array(target[0].data.chapter).filter(itemKnown)}:{date:esc(formatDate(date)),chapter:[]};
+ return target.length===1?{date:c.dateLink(target[0],date),chapter:array(target[0].data.chapter).filter(itemKnown)}:{date:esc(date),chapter:[]};
 }
-const groupCategories=(g:ItemGroup)=>[...new Set([g.category,...g.rows.map(r=>engine.itemActivityCategory(r)).filter((v):v is string=>!!v)])];
+const groupCategories=(g:ItemGroup)=>[...new Set([g.category,...g.rows.filter(r=>r!==g.initialCustody).map(r=>engine.itemActivityCategory(r)).filter((v):v is string=>!!v)])];
 async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext){
  const r=g.row.record;
  const heading=r.action==='updated'&&r.custody==='holder_confirmed'?'Holder confirmation':labels[g.category]??human(g.category);
@@ -50,7 +50,7 @@ async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext){
    seenProse.add(norm);const otherTitle=itemText(rec.title);
    if(row!==g.row&&otherTitle&&itemNorm(otherTitle)!==norm&&itemNorm(otherTitle)!==itemNorm(title))content+='<h4>'+esc(otherTitle)+'</h4>';
    const lines=prose.split(/\r?\n/).filter(v=>v.trim()).map(v=>/^(Holder|Notes|Who|Where|During):\s*(\S.*)$/i.exec(v.trim()));
-   if(lines.length&&lines.every(Boolean))for(const match of lines)content+='<div><strong>'+esc(match![1])+':</strong> '+await c.value(match![2])+'</div>';
+   if(lines.length&&lines.every(Boolean))for(const match of lines)content+='<div><strong>'+esc(match![1])+':</strong> '+(await c.value(match![2])).replace(/^<p>|<\/p>\s*$/g,'')+'</div>';
    else content+=await c.value(prose);
   }
   const values:[string,unknown][]=[['Action',row.field==='inventory_log'?rec.action:undefined],['Certainty',rec.certainty],['From',rec.from_holder],['To',rec.to_holder],['Recipient scope',rec.recipient_scope],['Quantity',rec.quantity],['Custody',rec.custody],['Related event',rec.related_event],['Related events',rec.related_events],['Related quests',rec.related_quests],['Location',rec.location],['Participants',rec.participants],['How identified',rec.identification_method],['Identified as',rec.identified_as],['Identification source',rec.identification_reference],['Perspective',rec.perspective],['Status',rec.status]];
@@ -77,13 +77,10 @@ export async function renderProjectedItem(note:ProjectedNote,tail:string,c:Entit
  // Permanent source prose remains available; exact identical fields appear once.
  const seen=new Set<string>();
  const reference=async(v:unknown)=>{if(!itemKnown(v))return '';const k=typeof v==='string'?itemNorm(v):JSON.stringify(v);if(seen.has(k))return '';seen.add(k);return itemValue(v,c);};
- const summary=await reference(d.summary)||await reference(d.general_description)||await reference(d.description)||await reference(d.short_description);
+ const summary=await reference(d.general_description)||await reference(d.summary)||await reference(d.description)||await reference(d.short_description);
  let overview=summary||muted('No item overview recorded.');
- for(const [label,key] of [['General Overview','general_description'],['Brief Description','description'],['Short Description','short_description']]){
-  const prose=await reference(d[key]);if(prose)overview+='<h3>'+label+'</h3>'+prose;
- }
  const abilities=await itemValue(d.abilities,c),properties=await itemValue(d.properties,c);
- html+=section('Overview',overview+(abilities?'<h3>Item Abilities</h3>'+abilities:'')+(properties?'<h3>Properties</h3>'+properties:''));
+ html+=section('Overview',overview+(abilities?'<h3>Item Abilities</h3>'+abilities:'')+(properties?fold('Properties',properties):''));
  // Do not re-derive the holder. The prior pinned custody model handles
  // uncertainty, party receipt and explicit confirmation without a transfer date.
  const state=record(d.current_state)?d.current_state:{};
