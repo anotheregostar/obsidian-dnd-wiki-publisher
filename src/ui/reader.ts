@@ -3,6 +3,7 @@ import sanitizeHtml from 'sanitize-html';
 import {kindLabel,pageKinds} from '../core/inventory.js';
 import {escape} from '../core/render.js';
 import {journalListCss} from './journal-list.js';
+import {wikiBrand,wikiAppearanceSettings} from './appearance.js';
 
 export type ReaderLink={slug:string;title:string;status:'rendered'|'blocked'|'unsupported';date?:string};
 export type ReaderGroups=Map<string,Map<string,ReaderLink[]>>;
@@ -21,7 +22,7 @@ function navigation(groups:ReaderGroups,campaign:string,kind:string,slug:string)
  const shortcuts=quick.length?'<div class="reader-shortcuts">'+quick.map(({n,label})=>'<a href="'+n.slug+'.html"'+(n.slug===slug?' aria-current="page"':'')+'>'+escape(label)+'</a>').join('')+'</div>':'';
  return '<nav class="reader-campaign-nav" aria-label="Campaign navigation"><div class="reader-nav-label">Explore '+escape(campaign)+'</div>'+shortcuts+kindsFor(kinds).filter(([k])=>k!=='campaignhub'&&k!=='partydashboard').map(([k,items])=>'<details class="reader-nav-group"'+(k===kind?' open':'')+'><summary>'+escape(kindLabel(k))+' <span>'+items.length+'</span></summary><ul>'+items.map(i=>link(i,slug)).join('')+'</ul></details>').join('')+'</nav>';
 }
-const bar=(groups:ReaderGroups,campaign?:string,tool?:string)=>'<header class="reader-topbar"><a class="reader-brand" href="index.html"><span class="reader-mark" aria-hidden="true">W</span> Campaign Wiki</a><nav class="reader-switcher" aria-label="Campaigns">'+[...groups.keys()].map(c=>'<a href="'+escape(campaignHref(groups,c))+'"'+(c===campaign?' aria-current="location"':'')+'>'+escape(c)+'</a>').join('')+'</nav><nav class="reader-web-tools" aria-label="Wiki tools">'+[['search','Search'],['sessions','Sessions'],['saved','Saved pages']].map(([key,label])=>'<a href="'+key+'.html"'+(tool===key?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav><span class="reader-preview-badge">Private DM preview</span></header>';
+const bar=(groups:ReaderGroups,campaign?:string,tool?:string)=>'<header class="reader-topbar">'+wikiBrand()+'<nav class="reader-switcher" aria-label="Campaigns">'+[...groups.keys()].map(c=>'<a href="'+escape(campaignHref(groups,c))+'"'+(c===campaign?' aria-current="location"':'')+'>'+escape(c)+'</a>').join('')+'</nav><nav class="reader-web-tools" aria-label="Wiki tools">'+[['search','Search'],['sessions','Sessions'],['saved','Saved pages']].map(([key,label])=>'<a href="'+key+'.html"'+(tool===key?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav><span class="reader-preview-badge">Private DM preview</span>'+wikiAppearanceSettings()+'</header>';
 /** Add deterministic, non-source-derived anchor IDs to sanitized DM preview headings only. */
 export function readerOutline(html:string){
  const links:{id:string;label:string;level:string}[]=[];

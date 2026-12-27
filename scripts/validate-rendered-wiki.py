@@ -6,6 +6,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 HTML=re.compile(r'(?:n-[a-f0-9]{24}|index|search|sessions|saved)\.html')
 ASSET=re.compile(r'assets/[a-f0-9]{64}\.(?:png|webp)')
+BRAND_KEYS=('monolith','archive','waystone','rune')
+BRAND_FILES={f'branding/{icon}/{palette}/{name}.png' for icon in BRAND_KEYS for palette in BRAND_KEYS for name in ('app','glyph','favicon')}
 STATIC=re.compile(r'[a-z][a-z0-9-]*\.(?:js|css)|version\.json|\.nojekyll')
 class Page(HTMLParser):
  def __init__(self):
@@ -28,10 +30,12 @@ def main():
   if x.is_symlink():raise SystemExit('Symlink not allowed')
   if not x.is_file():continue
   rel=x.relative_to(root).as_posix()
-  if not (HTML.fullmatch(rel) or ASSET.fullmatch(rel) or STATIC.fullmatch(rel)):raise SystemExit('Unexpected generated file '+rel)
+  if not (HTML.fullmatch(rel) or ASSET.fullmatch(rel) or STATIC.fullmatch(rel) or rel in BRAND_FILES):raise SystemExit('Unexpected generated file '+rel)
   files[rel]=x;size+=x.stat().st_size
   if ASSET.fullmatch(rel):
    if hashlib.sha256(x.read_bytes()).hexdigest()!=x.stem:raise SystemExit('Asset hash mismatch '+rel)
+  elif rel in BRAND_FILES:
+   if not x.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):raise SystemExit('Invalid brand PNG '+rel)
   elif HTML.fullmatch(rel):
    source=x.read_text(encoding='utf-8-sig')
    if 'Page needs refinement' in source or 'Renderer not implemented yet' in source:raise SystemExit('Blocked page '+rel)
@@ -42,6 +46,8 @@ def main():
  version=json.loads(files['version.json'].read_text(encoding='utf-8-sig'))
  if a.expected_vault_commit and version.get('vaultCommit')!=a.expected_vault_commit:raise SystemExit('Vault commit mismatch')
  if version.get('htmlPages')!=len(pages):raise SystemExit('Version page count mismatch')
+ if 'wiki-appearance.js' in files or BRAND_FILES.intersection(files):
+  if not BRAND_FILES<=set(files) or 'wiki-appearance.js' not in files:raise SystemExit('Incomplete appearance assets')
  n=0;used=set()
  for page,parser in pages.items():
   for kind,ref in parser.refs:

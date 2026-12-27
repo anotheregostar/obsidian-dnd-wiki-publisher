@@ -1,0 +1,497 @@
+{
+  "schemaVersion": 1,
+  "default": {
+    "icon": "archive",
+    "palette": "monolith"
+  },
+  "source": {
+    "repo": "anotheregostar/DnD-Note-Automation",
+    "path": "docs/branding/Obelisk-Original-Concept-Board-2026-12-23.png",
+    "gitBlobSha": "0ac79e9842b5d56be009dc5f813877ae627ee4eb",
+    "sha256": "55dca9d954417323d2e39227b1a1593ebbebdb70569c1237651ea2bf7f3be839",
+    "method": "Exact crop geometry and sRGB table-transfer palette recoloring from archived build-original-brand-boards.mjs. Original icon-palette diagonal crops retain original pixels."
+  },
+  "icons": {
+    "monolith": {
+      "name": "Monolith",
+      "description": "Faceted stone + luminous diamond"
+    },
+    "archive": {
+      "name": "Archive",
+      "description": "Original curved, open-book pages"
+    },
+    "waystone": {
+      "name": "Waystone",
+      "description": "Three-point compass + slender shaft"
+    },
+    "rune": {
+      "name": "Rune",
+      "description": "Angular stone + single copper rune"
+    }
+  },
+  "palettes": {
+    "monolith": {
+      "name": "Monolith",
+      "description": "Graphite / lavender",
+      "base": "#22232A",
+      "side": "#777A8C",
+      "accent": "#C9B3FA",
+      "light": "#E6E3FD",
+      "swatches": [
+        "#22232A",
+        "#777A8C",
+        "#C9B3FA",
+        "#E6E3FD"
+      ],
+      "ground": "#181820",
+      "panel": "#282832",
+      "ink": "#EFEDF9",
+      "muted": "#BEBDCC",
+      "accessibleAccent": "#C9B3FA",
+      "accessibleAccentContrast": 7.86,
+      "inkContrast": 12.61
+    },
+    "archive": {
+      "name": "Archive",
+      "description": "Forest teal / brass",
+      "base": "#10302F",
+      "side": "#537671",
+      "accent": "#9F7B42",
+      "light": "#F2E1C8",
+      "swatches": [
+        "#10302F",
+        "#537671",
+        "#9F7B42",
+        "#F2E1C8"
+      ],
+      "ground": "#102523",
+      "panel": "#1C3B38",
+      "ink": "#F5ECDC",
+      "muted": "#C2D3CD",
+      "accessibleAccent": "#DDB677",
+      "accessibleAccentContrast": 6.37,
+      "inkContrast": 10.34
+    },
+    "waystone": {
+      "name": "Waystone",
+      "description": "Midnight / ice blue",
+      "base": "#15243D",
+      "side": "#688CB5",
+      "accent": "#AAD6F8",
+      "light": "#F9EAD5",
+      "swatches": [
+        "#15243D",
+        "#688CB5",
+        "#AAD6F8",
+        "#F9EAD5"
+      ],
+      "ground": "#111C2E",
+      "panel": "#1C2E48",
+      "ink": "#F2F5F9",
+      "muted": "#BFCEDF",
+      "accessibleAccent": "#AAD6F8",
+      "accessibleAccentContrast": 8.92,
+      "inkContrast": 12.52
+    },
+    "rune": {
+      "name": "Rune",
+      "description": "Warm charcoal / copper",
+      "base": "#392D28",
+      "side": "#7D5F4F",
+      "accent": "#F0753B",
+      "light": "#F7E2C6",
+      "swatches": [
+        "#392D28",
+        "#7D5F4F",
+        "#B16744",
+        "#F0753B",
+        "#F7E2C6"
+      ],
+      "ground": "#241E1B",
+      "panel": "#40332C",
+      "ink": "#F7EDE1",
+      "muted": "#D2BFB0",
+      "accessibleAccent": "#F99359",
+      "accessibleAccentContrast": 5.41,
+      "inkContrast": 10.51
+    }
+  },
+  "assets": {
+    "monolith": {
+      "monolith": {
+        "app": {
+          "path": "branding/monolith/monolith/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "adda8419427900d76e0468278aa9ff5e6124c6b82652841d702efa391ed77890",
+          "bytes": 109819
+        },
+        "glyph": {
+          "path": "branding/monolith/monolith/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "8a518307273824f8f5c30613645d4dd99c02a50be5ed270575739905ff70c665",
+          "bytes": 19113
+        },
+        "favicon": {
+          "path": "branding/monolith/monolith/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "80ed4f54ea80e8f03657b81b2d07b9829d8057bffc0bfeed706b64945458220e",
+          "bytes": 6549
+        }
+      },
+      "archive": {
+        "app": {
+          "path": "branding/monolith/archive/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "9ce02fbf9328b9b7011cdb426df2669d181e86d7d82f29542d96cd3599889558",
+          "bytes": 96115
+        },
+        "glyph": {
+          "path": "branding/monolith/archive/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "ddd586f96751534d79850f1d2efd4a9a50bff6b74d05a3ba0384a1919cc2e3b9",
+          "bytes": 16749
+        },
+        "favicon": {
+          "path": "branding/monolith/archive/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "a51ac25b6ee75ca3e94b39732725bbc38836eb9b96629794fc9e334c69fb7d7e",
+          "bytes": 5644
+        }
+      },
+      "waystone": {
+        "app": {
+          "path": "branding/monolith/waystone/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "0db47e54cca0403f70327dd677a253d47b6e5c5092c616c9836df9bebda1db23",
+          "bytes": 103259
+        },
+        "glyph": {
+          "path": "branding/monolith/waystone/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "39b9b10fb9412250a46b085a8010693e84d345aa529bf250192ca6df97b19c34",
+          "bytes": 18110
+        },
+        "favicon": {
+          "path": "branding/monolith/waystone/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "f0270d5db5036c00a43b01fc0d55b97aa51231f6d43ae27760852914e43cddc3",
+          "bytes": 6105
+        }
+      },
+      "rune": {
+        "app": {
+          "path": "branding/monolith/rune/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "70505435629844e498fec728e3fe4294154d7e46713290878b17b9eef144f34c",
+          "bytes": 96070
+        },
+        "glyph": {
+          "path": "branding/monolith/rune/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "c637b51f849ea358dee422d87caa769d16d040897e153783a73be9f8df74bebe",
+          "bytes": 18006
+        },
+        "favicon": {
+          "path": "branding/monolith/rune/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "113bf1330771eff75557f4bc92be72d85b328ff4edfe8d484431a84be2c474bc",
+          "bytes": 5806
+        }
+      }
+    },
+    "archive": {
+      "monolith": {
+        "app": {
+          "path": "branding/archive/monolith/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "1bea332ab0c3f179ae0096e073f7113b0535248c97d0efce417fb43a19923ac2",
+          "bytes": 99878
+        },
+        "glyph": {
+          "path": "branding/archive/monolith/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "5d3db886ace62a025fb8ba48ff0c474af659575646aa6f2543ac56e07400b434",
+          "bytes": 22222
+        },
+        "favicon": {
+          "path": "branding/archive/monolith/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "69d6efff37d820d3cc3c0e34cf6225d4424489ef825b5cf1a42efdce840cb6e1",
+          "bytes": 6506
+        }
+      },
+      "archive": {
+        "app": {
+          "path": "branding/archive/archive/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "ad0fd4752e1d948b10244a23faefbeef99392fd1bc59abbe02d3c3d1e7fcaf59",
+          "bytes": 122508
+        },
+        "glyph": {
+          "path": "branding/archive/archive/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "bf299b6165137ac0f099d4241dacfffba68dd1319e769a49d9ef08cb6ff8e749",
+          "bytes": 24003
+        },
+        "favicon": {
+          "path": "branding/archive/archive/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "d735a0049b8f55c17b999bf86d96c6dd1394faee81e0966652917ed35e9018b7",
+          "bytes": 7726
+        }
+      },
+      "waystone": {
+        "app": {
+          "path": "branding/archive/waystone/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "c0928bde446b7dca2d5c4b326264fdbd8c3fe198188943a9fd8aa11488c5300d",
+          "bytes": 105472
+        },
+        "glyph": {
+          "path": "branding/archive/waystone/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "4f67cc6915d65e8516613523c3ff10b1e234f5c9f6b98319522cea4f1d37389f",
+          "bytes": 22653
+        },
+        "favicon": {
+          "path": "branding/archive/waystone/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "55d42bc12ae4cfb0a1dabdacc64123d4fb2cde7c15f68f9cf0a6d3a921e42b38",
+          "bytes": 6806
+        }
+      },
+      "rune": {
+        "app": {
+          "path": "branding/archive/rune/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "8551130922a2ca37417b47222caf443f2ca0d75e9daf1126b675c3d0cc9747a6",
+          "bytes": 108134
+        },
+        "glyph": {
+          "path": "branding/archive/rune/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "3f4dbe9350180e00301a00bdc1fef535d229b2c27778d79f326f5993e50474a8",
+          "bytes": 21978
+        },
+        "favicon": {
+          "path": "branding/archive/rune/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "e9a9f6f26f9b8158204b5dce465cefba3542ab90e5120e8eba4e636027e3259f",
+          "bytes": 6919
+        }
+      }
+    },
+    "waystone": {
+      "monolith": {
+        "app": {
+          "path": "branding/waystone/monolith/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "530b644d8c4b8126da910cbb440b2d68a6e629edbaf549091babc3c338ba0bd5",
+          "bytes": 94682
+        },
+        "glyph": {
+          "path": "branding/waystone/monolith/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "85606750259c6c402a92d93efb649b4009fcc888877060e65e61ab8f50c9b67e",
+          "bytes": 18721
+        },
+        "favicon": {
+          "path": "branding/waystone/monolith/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "02cadacf94f93b22460c5ae61e0925d0689d7cd45d7c3cc5784dd7f572ee8d8e",
+          "bytes": 5848
+        }
+      },
+      "archive": {
+        "app": {
+          "path": "branding/waystone/archive/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "ca6720ca87cebf3649e47a33cf67b93d453e37bff53738d5a5b484112455799c",
+          "bytes": 94096
+        },
+        "glyph": {
+          "path": "branding/waystone/archive/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "febf2e75a40b2a42148a33915eb7b4d6374638c65049cfb2124a453192bcb91e",
+          "bytes": 19243
+        },
+        "favicon": {
+          "path": "branding/waystone/archive/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "129af82e246f2224dca29c21097f046737f6ebdda85922c7e007f452b0c425c6",
+          "bytes": 6067
+        }
+      },
+      "waystone": {
+        "app": {
+          "path": "branding/waystone/waystone/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "91520a50c0d08de5215a89acaa33187843ecc85be0e827f01626e47e36ef4a18",
+          "bytes": 116767
+        },
+        "glyph": {
+          "path": "branding/waystone/waystone/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "9269588dd53e2fd53747029cd1117d719150f1116ada12d60dc564d7a11f48cb",
+          "bytes": 21949
+        },
+        "favicon": {
+          "path": "branding/waystone/waystone/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "f366f799cbe6ded9cc8f501168ed84e863b530e252fc747b99cc8f25dc580272",
+          "bytes": 7093
+        }
+      },
+      "rune": {
+        "app": {
+          "path": "branding/waystone/rune/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "2c736fb4f2e547975b824dcfe3ab5c057526fa15ff0bf4c86dbd36666e60741d",
+          "bytes": 101461
+        },
+        "glyph": {
+          "path": "branding/waystone/rune/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "9832fbd2e73e13615d3464033176e5c161e25d067d5d2636a2ee4df8252888d5",
+          "bytes": 19974
+        },
+        "favicon": {
+          "path": "branding/waystone/rune/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "4e83f5cd69ce7f6c72f3df5edea2963403784a297327803cf2d1a1cb55e671bf",
+          "bytes": 6140
+        }
+      }
+    },
+    "rune": {
+      "monolith": {
+        "app": {
+          "path": "branding/rune/monolith/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "f4b8362847a576535d0953969f0fb070393be029dc9f311b8fb50c389fd209e7",
+          "bytes": 94958
+        },
+        "glyph": {
+          "path": "branding/rune/monolith/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "d86c367d7288c80cea34e5e558f78e0d7ff8f3596b5a1d18bb8b281c2c16744a",
+          "bytes": 15811
+        },
+        "favicon": {
+          "path": "branding/rune/monolith/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "0c19cee16175fe21336f1cf5213d54d17b99cf82346ae314be51940f6104c82b",
+          "bytes": 6222
+        }
+      },
+      "archive": {
+        "app": {
+          "path": "branding/rune/archive/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "43402b40a5fc9bf615b47d090d3bf66406be3a481cab58e3913522ba3e290f83",
+          "bytes": 96683
+        },
+        "glyph": {
+          "path": "branding/rune/archive/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "e2305a89ca64ae8521ab495496f12722715a876bc8fa7ecf5edb2aeae45e2484",
+          "bytes": 16163
+        },
+        "favicon": {
+          "path": "branding/rune/archive/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "1ba0eea1caa951fa837db3769cd6ebe4911849a2141f37b97266c5bc0fce054b",
+          "bytes": 6109
+        }
+      },
+      "waystone": {
+        "app": {
+          "path": "branding/rune/waystone/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "76e2c2de20447a6a01a4184f44a216e8005f27ff3c9a8228434eeb5e514f520e",
+          "bytes": 104433
+        },
+        "glyph": {
+          "path": "branding/rune/waystone/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "78cd9b05c00fc58161d8ca4cb2d3d294f6df59a4591991ff44103f3823ee93f7",
+          "bytes": 16775
+        },
+        "favicon": {
+          "path": "branding/rune/waystone/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "578c94809dae57aaf042f25187e60c7f811ed7fde994c3a74b96d498c5f2f278",
+          "bytes": 6382
+        }
+      },
+      "rune": {
+        "app": {
+          "path": "branding/rune/rune/app.png",
+          "width": 320,
+          "height": 320,
+          "sha256": "d08c38b51760ea649a4c478eb753b75e3734396cf45bf712afbf5460abfb657d",
+          "bytes": 122805
+        },
+        "glyph": {
+          "path": "branding/rune/rune/glyph.png",
+          "width": 128,
+          "height": 128,
+          "sha256": "873ee4cae523f62b16cf5a319af30c335ce2ed3a93874a9668ac46a4c4639d88",
+          "bytes": 18641
+        },
+        "favicon": {
+          "path": "branding/rune/rune/favicon.png",
+          "width": 64,
+          "height": 64,
+          "sha256": "cb14a968138d819ae9041be87a849b7aacf5e364d0735041ccca843aa217f0fc",
+          "bytes": 6867
+        }
+      }
+    }
+  }
+}
