@@ -72,67 +72,90 @@ export function projectSessionNative(note:ProjectedNote,owner:Note,owners:Note[]
  if(own(note.data,'session_tracking_note')?(!source||key(source)!==key(owner.path)):note.data.note_schema_version!==2)return;
  if(![undefined,1,2].includes(note.data.note_schema_version as number|undefined))return;
  const resolve=sessionResolver(c,visible,paths),m=owner.data,rows=(k:string)=>sessionRows(m,k,date);
+ const legacy=note.data.note_schema_version!==2;
+ // Older notes may store a literal item without a corresponding item note,
+ // including legacy wikilink syntax. Never turn a private/ambiguous/wrong-type
+ // target into a plain label or infer a different target.
+ const literal=(v:unknown):string|undefined=>{
+  if(!sessionText(v))return;
+  if(!/[<>\[\]]/.test(v))return v;
+  if(!legacy)return;
+  const raw=target(v);if(!raw||raw.includes('/')||raw.includes('\\')||raw.includes('..'))return;
+  if(paths.some(p=>p.startsWith(campaignPath(c))&&key(basename(p))===key(raw))||visible.some(n=>n.data.campaign===c&&[n.title,n.data.name,n.data.title,...array(n.data.aliases),...array(n.data.alias)].filter(sessionText).some(a=>key(a)===key(raw))))return;
+  return raw;
+ };
  const typed=(v:unknown,t:string[])=>!!resolve(v,t);
  const name=(v:unknown,t:string[])=>resolve(v,t)?.path;
  const lists:Record<string,unknown[]|undefined>={};
  for(const [k,t] of Object.entries(typesByField)){
-  const raw=own(note.data,k)?note.data[k]:m[k];
+  let raw=own(note.data,k)?note.data[k]:m[k];
+  // An explicit historical "None" means no recorded absences; null remains
+  // unknown and does not erase an independently recorded present roster.
+  if(legacy&&k==='pcs_absent'&&Array.isArray(raw)&&raw.length===1&&typeof raw[0]==='string'&&/^\[?none\]?$/i.test(raw[0].trim()))raw=[];
   if(!Array.isArray(raw)||raw.some(v=>!typed(v,t)))continue;
   const ids=raw.map(v=>name(v,t));
   if(new Set(ids).size===ids.length)lists[k]=raw;
  }
- const present=lists.pcs_present,absent=lists.pcs_absent;
- if(!present||!absent||present.some(v=>absent.some(a=>name(v,typesByField.pcs_present)===name(a,typesByField.pcs_absent)))){delete lists.pcs_present;delete lists.pcs_absent;}
+ const present=lists.pcs_present,absent=lists.pcs_absent,absenceRaw=own(note.data,'pcs_absent')?note.data.pcs_absent:m.pcs_absent;
+ if(!present||(!absent&&(!legacy||absenceRaw!=null))||present.some(v=>absent?.some(a=>name(v,typesByField.pcs_present)===name(a,typesByField.pcs_absent)))){delete lists.pcs_present;delete lists.pcs_absent;}
  const refListed=(v:unknown,keys:string[])=>keys.some(k=>{const p=resolve(v,typesByField[k]);return !!p&&lists[k]?.some(x=>resolve(x,typesByField[k])?.path===p.path);});
  const refsOK=(r:Metadata)=>Object.entries(refsFields).every(([k,fields])=>r[k]==null||r[k]===''||array(r[k]).every(v=>refListed(v,fields)));
  const acceptedScenes=rows('timeline_beats').filter(r=>valid(r,'title')&&valid(r,'summary'));
  // A schema-2 scene is an explicit typed session record, not attendance.
- // Keep only verified roster references; legacy records still require typed
- // participants/locations/events where supplied.
- const sceneCheck=(r:Metadata)=>note.data.note_schema_version===2?refsOK(r):Object.entries({participants:['npc','player','pc'],location:['location'],related_event:['event'],related_events:['event']}).every(([k,typ])=>r[k]==null||r[k]===''||array(r[k]).every(v=>typed(v,typ)));
- const scenes=acceptedScenes.filter(sceneCheck);
- const highlights=rows('highlights').filter(r=>valid(r,'title')&&valid(r,'summary')&&(note.data.note_schema_version===2?refsOK(r):sceneCheck(r))).map(r=>safeNested(r,date,refsOK));
- const spotlightRows=rows('player_spotlights').filter(r=>typed(r.character,['pc','player'])&&refListed(r.character,['pcs_present'])&&refsOK(r)&&valid(r,'first_person_summary'));
- const spotlights=spotlightRows.filter(r=>spotlightRows.filter(q=>name(q.character,['pc','player'])===name(r.character,['pc','player'])).length===1).map(r=>safeNested(r,date,refsOK));
+ // Keep only verified roster references for schema 2.
+ // Unresolved historical references (e.g. a familiar without a public page)
+ // do not invalidate an explicitly recorded scene or highlight. Only resolved
+ // typed links appear in metadata; the existing safe prose renderer still
+ // handles unavailable references without inventing an identity.
+ const rowRefsOK=(r:Metadata)=>legacy||refsOK(r);
+ const scenes=acceptedScenes.filter(rowRefsOK);
+ const highlights=rows('highlights').filter(r=>valid(r,'title')&&valid(r,'summary')&&rowRefsOK(r)).map(r=>safeNested(r,date,rowRefsOK));
+ const spotlightRows=rows('player_spotlights').filter(r=>typed(r.character,['pc','player'])&&refListed(r.character,['pcs_present'])&&rowRefsOK(r)&&valid(r,'first_person_summary'));
+ const spotlights=spotlightRows.filter(r=>spotlightRows.filter(q=>name(q.character,['pc','player'])===name(r.character,['pc','player'])).length===1).map(r=>safeNested(r,date,rowRefsOK));
  const reports:Record<string,SessionReportRow[]>={};
  const rrow=(kind:string,raw:Metadata,summary:string,who?:unknown,badge?:string,related?:Metadata[]):SessionReportRow=>({kind,raw,summary,...(sessionText(who)?{name:who}:{}),...(badge?{badge}:{}),...(related?.length?{related}:{})});
- const mentions=(category:string,t:string[])=>rows('session_entity_mentions').filter(r=>r.category===category&&valid(r,'role')&&(typed(r.entity,t)||category==='npc'&&!r.entity&&sessionText(r.label)&&!/[<>\[\]]/.test(r.label)));
+ const mentions=(category:string,t:string[])=>rows('session_entity_mentions').filter(r=>r.category===category&&valid(r,'role')&&(typed(r.entity,t)||category==='npc'&&!r.entity&&sessionText(r.label)&&!/[<>\[\]]/.test(r.label)||legacy&&['npc','item'].includes(category)&&!!literal(r.entity)));
  const unique=(a:Metadata[],field:string,t:string[])=>{const seen=new Set<string>();return a.filter(r=>{const p=name(r[field],t)??String(r[field]??r.label??'');if(!p||seen.has(p))return false;seen.add(p);return true;});};
- const npcTypes=['npc'];const roster=mentions('npc',npcTypes);const rels=unique(rows('npc_relationships').filter(r=>typed(r.npc,npcTypes)&&[r.interaction,r.current_state,r.title].some(sessionText)),'npc',npcTypes);
+ const npcTypes=['npc'];const roster=mentions('npc',npcTypes);const allRels=rows('npc_relationships').filter(r=>typed(r.npc,npcTypes)&&[r.interaction,r.current_state,r.title].some(sessionText));const rels=unique(allRels,'npc',npcTypes);
  const npcRows=(rosterFirst:boolean)=>{const seen=new Set<string>(),out:SessionReportRow[]=[];
-  for(const r of rels){const p=name(r.npc,npcTypes)!;seen.add(p);const match=roster.find(q=>name(q.entity,npcTypes)===p);const brief=(rosterFirst&&match?.role||[r.interaction,r.current_state,r.relationship_description,r.relationship,r.nature,r.title].find(sessionText)) as string;out.push(rrow('npc',r,brief,r.npc));}
-  for(const r of unique(roster,'entity',npcTypes)){const p=name(r.entity,npcTypes)??String(r.label);if(seen.has(p))continue;seen.add(p);out.push(rrow('mention',r,String(r.role),r.entity??r.label,lower(r.appearance)==='mentioned'?'mentioned':undefined));}
+  for(const r of rels){const p=name(r.npc,npcTypes)!;seen.add(p);const match=roster.find(q=>name(q.entity,npcTypes)===p);const brief=(rosterFirst&&match?.role||[r.interaction,r.current_state,r.relationship_description,r.relationship,r.nature,r.title].find(sessionText)) as string;out.push(rrow('npc',r,brief,r.npc,undefined,legacy?allRels.filter(q=>q!==r&&name(q.npc,npcTypes)===p):undefined));}
+  for(const r of unique(roster,'entity',npcTypes)){const p=name(r.entity,npcTypes)??literal(r.entity)??String(r.label);if(seen.has(p))continue;seen.add(p);out.push(rrow('mention',r,String(r.role),(typed(r.entity,npcTypes)?r.entity:literal(r.entity)??r.label),lower(r.appearance)==='mentioned'?'mentioned':undefined));}
   return out;};
  reports.mentions=npcRows(true);reports.npc_interactions=npcRows(false);
  const locSeen=new Set<string>(),locBeats=acceptedScenes.filter(r=>typed(r.location,['location']));
  reports.locations=unique(mentions('location',['location']),'entity',['location']).map(r=>{const p=name(r.entity,['location'])!;locSeen.add(p);const linked=locBeats.filter(b=>name(b.location,['location'])===p);const appearance=lower(r.appearance);return rrow('location',r,String(r.role),r.entity,appearance==='visited'||linked.length?'visited':'mentioned',linked);});
+ if(legacy)for(const r of rows('session_location_descriptions').filter(r=>typed(r.location,['location'])&&valid(r,'description'))){const p=name(r.location,['location'])!;if(locSeen.has(p))continue;locSeen.add(p);const linked=locBeats.filter(b=>name(b.location,['location'])===p);reports.locations.push(rrow('location',r,String(r.description),r.location,linked.length?'visited':'recorded',linked));}
  for(const b of locBeats){const p=name(b.location,['location'])!;if(locSeen.has(p))continue;locSeen.add(p);const linked=locBeats.filter(x=>name(x.location,['location'])===p);reports.locations.push(rrow('location',b,'Scenes: '+linked.map(x=>x.title).join('; '),b.location,'visited',linked));}
  const activities=(kind:string,t:string[])=>rows('entity_activity').filter(r=>lower(r.activity_kind)===kind&&typed(r.entity,t)&&valid(r,'summary'));
  const events=activities('event',['event']),eventSeen=new Set<string>();
  reports.long_events=[];
  for(const r of events){const p=name(r.entity,['event'])!;if(eventSeen.has(p))continue;eventSeen.add(p);reports.long_events.push(rrow('activity',r,String(r.summary),undefined,undefined,acceptedScenes.filter(b=>array(b.related_event).concat(array(b.related_events)).some(e=>name(e,['event'])===p))));}
  for(const r of mentions('event',['event'])){const p=name(r.entity,['event'])!;if(eventSeen.has(p))continue;eventSeen.add(p);reports.long_events.push(rrow('mention',r,String(r.role),r.entity,'mentioned',acceptedScenes.filter(b=>array(b.related_event).concat(array(b.related_events)).some(e=>name(e,['event'])===p))));}
- if(!reports.long_events.length)reports.long_events=acceptedScenes.map(b=>rrow('scene',b,String(b.summary),b.title));
+ if(legacy)for(const b of acceptedScenes)for(const ref of [...array(b.related_event),...array(b.related_events)]){const p=name(ref,['event']);if(!p||eventSeen.has(p))continue;eventSeen.add(p);const linked=acceptedScenes.filter(x=>array(x.related_event).concat(array(x.related_events)).some(v=>name(v,['event'])===p));reports.long_events.push(rrow('scene',b,String(b.summary),ref,'recorded event',linked.filter(x=>x!==b)));}
+ if(!reports.long_events.length)reports.long_events=acceptedScenes.map(b=>rrow('scene',b,String(b.summary),b.title,legacy?'recorded scene':undefined));
  const factions=activities('faction activity',['faction','party']),fseen=new Set<string>();reports.long_factions=[];
  for(const r of factions){const p=name(r.entity,['faction','party'])!;if(fseen.has(p))continue;fseen.add(p);reports.long_factions.push(rrow('activity',r,String(r.summary),undefined,undefined,factions.filter(x=>x!==r&&name(x.entity,['faction','party'])===p)));}
  for(const r of mentions('faction',['faction','party'])){const p=name(r.entity,['faction','party'])!;if(fseen.has(p))continue;fseen.add(p);reports.long_factions.push(rrow('mention',r,String(r.role),r.entity));}
  const quests=rows('quest_progress').filter(r=>typed(r.quest,['quest'])&&valid(r,'update'));
  reports.long_quests=quests.map(r=>rrow('quest',r,String(r.update),r.quest,String(r.change??'unknown')));
  for(const r of mentions('quest',['quest']))if(!quests.some(q=>name(q.quest,['quest'])===name(r.entity,['quest'])))reports.long_quests.push(rrow('mention',r,String(r.role),r.entity,'mentioned'));
- const inventory=rows('inventory_log').filter(r=>sessionText(r.item)&&(typed(r.item,['item'])||!/[<>\[\]]/.test(r.item))&&sessionText(r.action??r.change));
+ const inventory=rows('inventory_log').filter(r=>sessionText(r.item)&&(typed(r.item,['item'])||!!literal(r.item))&&sessionText(r.action??r.change));
  const itemBrief=(r:Metadata)=>[r.session_summary,r.details,r.notes,r.custody,r.title].find(sessionText)??'';
- reports.items=inventory.map(r=>rrow('item',r,itemBrief(r),r.item,String(r.action??r.change)));
- for(const r of mentions('item',['item']))if(!inventory.some(q=>name(q.item,['item'])===name(r.entity,['item'])))reports.items.push(rrow('mention',r,String(r.role),r.entity,'mentioned'));
+ reports.items=inventory.map(r=>rrow('item',r,itemBrief(r),typed(r.item,['item'])?r.item:literal(r.item),String(r.action??r.change)));
+ for(const r of mentions('item',['item'])){
+  const resolved=name(r.entity,['item']),text=literal(r.entity);
+  if(!inventory.some(q=>resolved?name(q.item,['item'])===resolved:!!text&&literal(q.item)===text))reports.items.push(rrow('mention',r,String(r.role),resolved?r.entity:text,'mentioned'));
+ }
  const discoveries=rows('session_discoveries').filter(r=>valid(r,'text'));reports.discoveries=discoveries.map(r=>rrow('discovery',r,String(r.text)));
- const decisions=rows('decisions').filter(r=>valid(r,'title')&&valid(r,'decision')&&refsOK(r));
- const mysteries=rows('mystery_tracker').filter(r=>valid(r,'title')&&valid(r,'question')&&refsOK(r)).map(r=>safeNested(r,date,refsOK));
+ const decisions=rows('decisions').filter(r=>valid(r,'title')&&valid(r,'decision')&&rowRefsOK(r));
+ const mysteries=rows('mystery_tracker').filter(r=>valid(r,'title')&&valid(r,'question')&&rowRefsOK(r)).map(r=>safeNested(r,date,rowRefsOK));
  reports.decisions=decisions.map(r=>rrow('decision',r,String(r.decision),r.title,String(r.status??'unknown')));
  reports.mysteries=mysteries.map(r=>rrow('mystery',r,String(r.question),r.title,String(r.status??'unknown')));
  if(!reports.discoveries.length)for(const r of mysteries)for(const x of array(r.clues)){const text=record(x)?x.text:x;if(sessionText(text))reports.discoveries.push(rrow('clue',record(x)?x:r,text));}
  const actions=activities('pc activity',['pc','player']),arcs=rows('character_arcs').filter(r=>typed(r.character,['pc','player'])&&valid(r,'development'));
- reports.player_actions=actions.length?actions.map(r=>rrow('activity',r,String(r.summary),undefined,undefined,arcs.filter(a=>name(a.character,['pc','player'])===name(r.entity,['pc','player'])))):arcs.map(r=>rrow('arc',r,String(r.development),r.character));
+ reports.player_actions=actions.length?(legacy?unique(actions,'entity',['pc','player']):actions).map(r=>rrow('activity',r,String(r.summary),undefined,undefined,[...(legacy?actions.filter(a=>a!==r&&name(a.entity,['pc','player'])===name(r.entity,['pc','player'])):[]),...arcs.filter(a=>name(a.character,['pc','player'])===name(r.entity,['pc','player']))])):arcs.map(r=>rrow('arc',r,String(r.development),r.character));
  for(const r of mentions('pc',['pc','player']))if(!actions.some(a=>name(a.entity,['pc','player'])===name(r.entity,['pc','player']))&&!arcs.some(a=>name(a.character,['pc','player'])===name(r.entity,['pc','player'])))reports.player_actions.push(rrow('mention',r,String(r.role),r.entity,'mentioned'));
- const handoff=rows('tracking_handoff').filter(r=>valid(r,'summary')&&refsOK(r));
+ const handoff=rows('tracking_handoff').filter(r=>valid(r,'summary')&&rowRefsOK(r));
  const prior=projectCampaignHandoff(c,date,owners,visible,paths);
  return {note,owner,campaign:c,date,resolve,lists,scenes,highlights,spotlights,mysteries,handoff,reports,prior,visible};
 }

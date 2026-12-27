@@ -104,10 +104,10 @@ export class CorePreview {
   const keys=[...params.keys()];
   if(isDmSummary(note))return renderDmBlock(name,params,note,owner,value,code=>this.warning(code));
   if(name==='session-player-detail')return this.journalBlock(params,note,owner,date,value);
-   // Native schema-2 Session Summary receiver. Preserve legacy and Long
-   // Summary compatibility paths unless their own renderer is independently
-   // verified. Explicit mismatched owners never reach the new widgets.
-   if(note.data.type==='sessionsummary'&&note.data.note_schema_version===2){
+   // Both canonical legacy and schema-2 Session Summary receivers use the
+   // native presentation. Long Summary and journals retain their own adapters.
+   // A legacy receiver must explicitly reference its exact dated owner.
+   if(note.data.type==='sessionsummary'&&(note.data.note_schema_version===2||Object.hasOwn(note.data,'session_tracking_note'))){
     if(!this.sessionNativeCache.has(note.path))this.sessionNativeCache.set(note.path,projectSessionNative(note,owner,[...this.owners.values()],this.visibleNotes,this.paths));
     const native=this.sessionNativeCache.get(note.path);
     if(!native){this.warning('CORE_SESSION_NATIVE_OWNER_UNVERIFIED');return '<p>Verified Session Tracking source unavailable for this preview.</p>';}

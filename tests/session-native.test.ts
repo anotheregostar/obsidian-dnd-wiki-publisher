@@ -68,3 +68,36 @@ test('typed aliases resolve only when unambiguous; transcript displays only exac
  assert.equal(sessionResolver(campaign,visible,[...visible.map(n=>n.path),hidden.path])('[[H]]'),undefined);
  assert.equal(sessionTranscript(tr,campaign,date),'Test 2026-11-21 Final Transcript · Lines 1-20');assert.equal(sessionTranscript(tr,campaign,prior),undefined);assert.equal(sessionTranscript('https://external.invalid/Transcript:L1-L20',campaign,date),undefined);
 });
+
+test('legacy records retain explicit roster, scene and decisions despite unresolved optional references, without inventing links',async()=>{
+ const legacy={...receiver,data:{...receiver.data,note_schema_version:undefined,pcs_present:['[[Hero]]'],pcs_absent:['None'],dashboard_key_highlights:[],dashboard_discovery:'Stored discovery'}};
+ const helper='1-Campaigns/Test/2 - The Party/Hero/Familiar.md';
+ const legacyOwner=tracking(date,{...data,
+  timeline_beats:[{...scene,participants:['[[Hero]]','[[Familiar]]']},{...scene,id:'h',title:'Hidden scene',visibility:'dm_only'}],
+  decisions:[{id:'d',title:'Recorded decision',decision:'Explicit choice',decision_makers:['[[Familiar]]']}],
+  inventory_log:[{id:'plain',item:'[[Potion of Flying]]',action:'acquired',quantity:2},{id:'blocked',item:'[[Hidden Item]]',action:'acquired'},{id:'wrong',item:'[[Hall]]',action:'acquired'}],
+  session_entity_mentions:[{id:'m',category:'item',entity:'Animated Rug',role:'Destroyed trap'}],
+  entity_activity:[],session_location_descriptions:[{id:'l',location:'[[Hall]]',description:'Recorded place description'}],
+  player_spotlights:[{id:'spot',character:'[[Hero]]',first_person_summary:'Actual journal summary',source_player_summary:'[[Hero Summary - Test '+date+']]'}]
+ });
+ const hidden='1-Campaigns/Test/6 - Items/Hidden Item.md';
+ const journal:ProjectedNote={...entity('Journal','playersummary'),path:'1-Campaigns/Test/1 - Session Summaries/'+date+'/Player Summaries/Hero Summary - Test '+date+'.md',data:{type:'playersummary',campaign,session_date:date,character:'[[Hero]]'}};
+ const actual=[...visible,journal];const paths=[...actual.map(n=>n.path),helper,hidden];const p=projectSessionNative(legacy,legacyOwner,[legacyOwner],actual,paths)!;
+ assert.deepEqual(p.lists.pcs_absent,[]);assert.equal(p.lists.pcs_present?.length,1);
+ assert.equal(p.scenes.length,1);assert.equal(p.spotlights.length,1);assert.equal(p.reports.decisions.length,1);
+ assert.deepEqual(p.reports.items.map(r=>r.name),['Potion of Flying','Animated Rug']);
+ assert.equal(p.reports.locations[0].summary,'Recorded place description');
+ assert.match(await renderSessionNative('dashboard',p,value),/Stored discovery/);
+ assert.match(await renderSessionNative('spotlights',p,value),/Player journal/);
+ assert.doesNotMatch(await renderSessionNative('timeline',p,value),/Hidden scene|Familiar/);
+ assert.doesNotMatch(await renderSessionNative('items',p,value),/Hidden Item|\[\[Potion of Flying\]\]/);
+ const unknown={...legacy,data:{...legacy.data,pcs_absent:null}};
+ assert.equal(projectSessionNative(unknown,legacyOwner,[legacyOwner],actual,paths)?.lists.pcs_present?.length,1);
+ const invalid={...legacy,data:{...legacy.data,pcs_absent:['[[Bogus]]']}};
+ assert.equal(projectSessionNative(invalid,legacyOwner,[legacyOwner],actual,paths)?.lists.pcs_present,undefined);
+ const unbound={...legacy,data:{...legacy.data,session_tracking_note:'[[Other]]'}};
+ assert.equal(projectSessionNative(unbound,legacyOwner,[legacyOwner],actual,paths),undefined);
+ const ambiguous={...journal,path:journal.path.replace('/Player Summaries/','/Player Summaries/Hero/')};
+ const amb=projectSessionNative(legacy,legacyOwner,[legacyOwner],[...actual,ambiguous],[...paths,ambiguous.path])!;
+ assert.doesNotMatch(await renderSessionNative('spotlights',amb,value),/Player journal/);
+});

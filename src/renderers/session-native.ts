@@ -40,8 +40,11 @@ async function dashboard(p:SessionProjection,value:Value){
  const d=p.note.data,m=p.owner.data;
  const curated=(k:string)=>sessionText(d[k])?d[k]:!Object.hasOwn(d,k)&&sessionText(m[k])?m[k]:undefined;
  const title=curated('dashboard_title')??curated('session_title')??curated('name');
- const dm=curated('dm'),present=p.lists.pcs_present,locs=Array.isArray(d.dashboard_key_locations)?d.dashboard_key_locations.filter(x=>p.resolve(x,['location'])):array(curated('dashboard_location')).filter(x=>p.resolve(x,['location']));
+ const dm=curated('dm'),present=p.lists.pcs_present,legacy=d.note_schema_version!==2;
+ let locs=Array.isArray(d.dashboard_key_locations)?d.dashboard_key_locations.filter(x=>p.resolve(x,['location'])):array(curated('dashboard_location')).filter(x=>p.resolve(x,['location']));
+ if(legacy&&!locs.length)locs=array(curated('dashboard_location')).filter(x=>p.resolve(x,['location']));
  const highlights=array(d.dashboard_key_highlights??m.dashboard_key_highlights).filter(sessionText);
+ if(legacy&&!highlights.length&&sessionText(curated('dashboard_discovery')))highlights.push(curated('dashboard_discovery')!);
  const cards=[['Party Present',(present?'<strong>'+present.length+' present</strong><div>'+await linked(value,present)+'</div>':empty('Attendance not verified.'))],['Key Locations',locs.length?await linked(value,locs):empty('Not recorded.')],['Quest',p.lists.quests?.length?await linked(value,p.lists.quests):empty('Not recorded.')],['Key Highlights',await list(value,highlights)||empty('Not recorded.')]];
  const prev=curated('previously_on'),closing=curated('closing_state');
  return '<div class="session-native-overview"><div class="session-native-overview-main"><div class="session-native-eyebrow">'+esc(p.campaign)+' · '+esc(p.date)+'</div><div class="session-native-overview-title">'+await inline(value,title??p.note.title)+'</div>'+ (curated('session_hook')?'<div class="session-native-tagline">'+await inline(value,curated('session_hook'))+'</div>':'')+(dm?'<span class="session-native-dm">DM '+await inline(value,dm)+'</span>':'')+'<div class="session-native-overview-grid">'+cards.map(([label,body])=>'<div><small>'+label+'</small>'+body+'</div>').join('')+'</div></div>'+(prev?'<div class="session-native-overview-tail"><strong>Previously, in '+esc(p.campaign)+'...</strong><div>'+await value(prev)+'</div></div>':'')+(closing?'<div class="session-native-overview-tail"><strong>Where we left off</strong><div>'+await value(closing)+'</div></div>':'')+'</div>';
@@ -81,7 +84,8 @@ async function report(p:SessionProjection,section:string,value:Value){
    if(entry.kind==='arc')more+=proseFact('Next step',await value(r.next_step));
    for(const linked of entry.related??[]){
     if(section==='long_events'||section==='locations')more+=proseFact('Scene '+String(linked.id)+': '+String(linked.title),await value(linked.summary));
-    else if(section==='player_actions')more+=proseFact(String(linked.title??'Character arc'),await value(linked.development))+proseFact('Next step',await value(linked.next_step));
+    else if(section==='player_actions')more+=proseFact(String(linked.title??(linked.development?'Character arc':'Additional account')),await value(linked.development??linked.summary))+proseFact('Next step',await value(linked.next_step));
+    else if(entry.kind==='npc')more+=proseFact(String(linked.title??'Additional interaction'),await value(linked.interaction??linked.current_state??linked.title))+sourceFact(p,linked);
     else more+=proseFact('Additional account',await value(linked.summary));
    }
    more+=sourceFact(p,r)+sceneChips(p,r);
@@ -97,9 +101,12 @@ async function spotlights(p:SessionProjection,value:Value,showQuotes:boolean){
  for(const r of p.spotlights){
   const actor=p.resolve(r.character,['pc','player']);if(!actor)continue;
   const pc=basename(actor.path),expected='1-Campaigns/'+p.campaign+'/1 - Session Summaries/'+p.date+'/Player Summaries/'+pc+'/'+pc+' Summary - '+p.campaign+' '+p.date+'.md';
-  const source=p.visible.find(n=>n.path===expected&&n.data.campaign===p.campaign&&n.data.session_date===p.date&&n.data.type==='playersummary'&&p.resolve(n.data.character,['pc','player'])?.path===actor.path);
-  const sourceRef=typeof r.source_player_summary==='string'&&linkTarget(r.source_player_summary).replace(/\.md$/i,'')===expected.replace(/\.md$/i,'');
-  let body=(source&&sourceRef?'<p class="session-native-journal-link">'+await inline(value,r.source_player_summary)+'</p>':'')+await value(r.first_person_summary);
+  const legacy=p.note.data.note_schema_version!==2,flat=expected.replace('/Player Summaries/'+pc+'/','/Player Summaries/');
+  const sources=p.visible.filter(n=>(n.path===expected||legacy&&n.path===flat)&&n.data.campaign===p.campaign&&n.data.session_date===p.date&&n.data.type==='playersummary'&&p.resolve(n.data.character,['pc','player'])?.path===actor.path);
+  const source=sources.length===1?sources[0]:undefined;
+  const rawRef=typeof r.source_player_summary==='string'?linkTarget(r.source_player_summary).replace(/\.md$/i,''):'';
+  const sourceRef=source&&(rawRef===source.path.replace(/\.md$/i,'')||legacy&&rawRef===basename(source.path));
+  let body=(sourceRef?'<p class="session-native-journal-link">'+await inline(value,legacy?'[['+source!.path.replace(/\.md$/i,'')+'|Player journal]]':r.source_player_summary)+'</p>':'')+await value(r.first_person_summary);
   const moments=array(r.interesting_moments).map(x=>record(x)?x.text:x).filter(sessionText);
   if(moments.length)body+=proseFact('Interesting moments',await list(value,moments));
   const quotes=array(r.quotes).filter(x=>record(x)&&sessionEligible(x,p.date)&&sessionText(x.text));
