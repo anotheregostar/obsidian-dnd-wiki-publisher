@@ -224,12 +224,12 @@ body:has(.reader-shell){max-width:none;margin:0;padding:0;background:var(--wiki-
 .faction-significant .faction-activity-table a:not([href^="n-"]){color:#143e6c}
 .faction-relationship-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .faction-relationship-table th:first-child{width:15%}
-.faction-relationship-table th:nth-child(2){width:11%}
+.faction-relationship-table th:nth-child(2){width:max(11%,108px)}
 .faction-relationship-table th,.faction-relationship-table td{vertical-align:top;padding:8px;border:1px solid #36515b;text-align:left;overflow-wrap:anywhere}
 .faction-relationship-table thead{background:#161e25;color:#e2f1f5}
 .faction-relationship-table tbody tr:nth-child(odd){background:#122631}
 .faction-relationship-table tbody tr:nth-child(even){background:#193942}
-.faction-status-badge{display:inline-block;border:1px solid #8c9daf;border-radius:20px;background:#182530;padding:3px 6px;color:#c1d1df;font-size:12px;font-weight:650;white-space:nowrap;max-width:100%}
+.faction-status-badge{display:inline-block;border:1px solid #8c9daf;border-radius:20px;background:#182530;padding:3px 6px;color:#c1d1df;font-size:12px;font-weight:650;white-space:normal;overflow-wrap:normal;word-break:normal;box-sizing:border-box;max-width:100%}
 .faction-inline-details,.item-activity-extra{margin-top:6px}
 .faction-inline-details>summary,.item-activity-extra>summary{display:flex;align-items:center;justify-content:flex-end;min-height:24px;list-style:none;cursor:pointer;border-top:1px solid currentColor;color:inherit;font-size:13px;font-weight:650}
 .faction-inline-details>summary::-webkit-details-marker,.item-activity-extra>summary::-webkit-details-marker{display:none}
