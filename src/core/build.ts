@@ -1,3 +1,4 @@
+import {rewritePcLinks} from './pc-labels.js';
 import { readerCss,characterTimelineScript,readerPage,readerHome,type ReaderGroups,type ReaderLink } from '../ui/reader.js';
 import {sessionNativeCss,sessionNativeScript} from '../ui/session-native.js';
 import { loadInventory, type InventoryEntry } from './inventory.js';
@@ -85,7 +86,7 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
       status='unsupported';preview.unsupported++;
       html='<section class="callout"><h2>Renderer not implemented yet</h2><p>This canonical page is present in the vault. Its source content is withheld from this preview until its renderer is implemented.</p></section>';
     }else{
-      try{html=await renderer.page(n);if(options.campaignPreview)preview.rendered++;}
+      try{html=rewritePcLinks(await renderer.page(n),visible.values(),options.audience);if(options.campaignPreview)preview.rendered++;}
       catch(e){
         if(!options.campaignPreview||!(e instanceof ExportError))throw e;
         status='blocked';preview.blocked++;
@@ -117,7 +118,7 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
     for(const d of dashboards!.pages)rows.push({note:d.note,kind:d.kind});
     for(const d of dashboards!.pages){
       const entry=entries.get(d.note.path)!,link:ReaderLink={slug:d.note.slug,title:d.note.title,status:'rendered'};
-      const html=await renderDashboard(d,rows,dashboards!,renderer,assets);
+      const html=rewritePcLinks(await renderDashboard(d,rows,dashboards!,renderer,assets),visible.values(),options.audience);
       if(!groups.has(entry.campaign))groups.set(entry.campaign,new Map());
       const group=groups.get(entry.campaign)!;if(!group.has(entry.kind))group.set(entry.kind,[]);group.get(entry.kind)!.push(link);
       previewPages.push({entry,link,html});preview.rendered++;
@@ -132,7 +133,7 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
       files.set('relationship-data.js',enc.encode(relationshipDataScript(data)));
       files.set('relationship-web.js',await relationshipBrowserBundle());
     }
-    const vaultHome=await renderVaultDashboard(dashboards!,rows,renderer,assets);
+    const vaultHome=rewritePcLinks(await renderVaultDashboard(dashboards!,rows,renderer,assets),visible.values(),options.audience);
     for(const {entry,link,html} of previewPages){
       renderedPages.push({slug:link.slug,title:link.title,html});
       files.set(link.slug+'.html',enc.encode(siteDocument(link.title,readerPage(groups,entry.campaign,entry.kind,link.slug,link.title,html,link.status))));

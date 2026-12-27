@@ -100,9 +100,15 @@ export async function renderDmBlock(name:string,params:Map<string,string>,note:P
   const sourceLabel=x.field==='timeline_beats'?'Scene':x.field==='session_entity_mentions'?'Mention / reference':x.field==='session_location_descriptions'?'Location description':x.field==='entity_activity'?'Recorded activity':x.field==='entity_details'?'Directional relationship':x.field==='npc_relationships'?'NPC interaction / relationship':'Recorded entry';
   const heading=plainTitle(await title(x))||sourceLabel;
   const bodyParts:string[]=[];
-  const seen=new Set<string>();
+  // Keep the recorded narrative readable in a closed card; expansion is
+  // for supporting context, not a duplicate of the same summary.
+  const briefKeys:Record<string,string[]>={timeline_beats:['summary'],quest_progress:['update'],decisions:['decision'],continuity_threads:['development'],npc_relationships:['interaction','relationship_description','current_state'],entity_details:['interaction','relationship_description','text'],entity_activity:['summary'],session_entity_mentions:['role'],mystery_tracker:['question'],character_arcs:['development'],inventory_log:['session_summary','details','notes','custody'],session_location_descriptions:['description'],tracking_handoff:['summary']};
+  const briefKey=(briefKeys[x.field]??[]).find(k=>typeof r[k]==='string'&&String(r[k]).trim());
+  const brief=briefKey?String(r[briefKey]):'';
+  const briefHtml=brief&&plainTitle(await value(brief))!==heading?await value(brief):'';
+  const seen=new Set<string>(briefKey?[JSON.stringify(r[briefKey])]:[]);
   for(const k of [...new Set(fields[x.field]??[])]){
-   if(!present(r[k]))continue;
+   if(!present(r[k])||k===briefKey)continue;
    const fingerprint=JSON.stringify(r[k]);
    // Keep exact distinct narrative fields; do not duplicate identical narrative aliases.
    if(['summary','details','notes','session_summary','text','interaction','relationship_description'].includes(k)&&seen.has(fingerprint))continue;
@@ -113,7 +119,7 @@ export async function renderDmBlock(name:string,params:Map<string,string>,note:P
   if(x.field==='tracking_handoff'&&r.thread_id){const hits=threads.filter(t=>t.r.id===r.thread_id);if(hits.length===1){bodyParts.push(await fact('Related continuity thread',hits[0].r.title));bodyParts.push(await fact('Recorded thread state',hits[0].r.status));}else bodyParts.push('<p class="journal-empty">Related continuity thread unresolved.</p>');}
   const lines=/(?:#|:)(L\d+(?:-L?\d+)?)$/i.exec(String(r.transcript_reference??''));
   if(lines)bodyParts.push('<p class="journal-quote-context">Recorded transcript reference: '+esc(lines[1])+'</p>');
-  return '<details class="session-entry dm-record"'+(params.get('collapsed')==='false'?' open':'')+'><summary><span class="session-entry-step">'+String(i+1).padStart(2,'0')+'</span><span class="session-entry-title">'+heading+'</span><span class="dm-record-label">'+esc(sourceLabel)+'</span></summary><div class="session-entry-inner">'+bodyParts.join('')+'</div></details>';
+  return '<details class="session-entry dm-record"'+(params.get('collapsed')==='false'?' open':'')+'><summary><span class="session-entry-step">'+String(i+1).padStart(2,'0')+'</span><span class="session-entry-title">'+heading+(briefHtml?'<span class="dm-record-preview">'+briefHtml+'</span>':'')+'</span><span class="dm-record-label">'+esc(sourceLabel)+'</span></summary><div class="session-entry-inner">'+bodyParts.join('')+'</div></details>';
  };
  // Location visits derive only from scene-level location references; mentions and
  // descriptions are distinct recorded accounts, never a promoted visit.
@@ -132,13 +138,25 @@ export async function renderDmBlock(name:string,params:Map<string,string>,note:P
  if(!selected.length)return wrap(prefix+empty('No matching dated records in this session.'));
  const groupKey=(x:LedgerRow):unknown=>section==='arcs'?x.r.character??'Unattributed character':section==='faction_movements'?x.r.entity??'Unattributed faction':section==='locations'?x.r.entity??x.r.location??'Unattributed location':section==='npcs'?x.r.npc??x.r.entity??'Unattributed relationship':undefined;
  let cards='';
- if(['arcs','faction_movements','locations','npcs'].includes(section)){
+ if(section==='key_events'){
+  const eventRows=selected.filter(x=>x.field==='entity_activity'&&lower(x.r.activity_kind)==='event');
+  const groups=new Map<string,{title:unknown;entries:LedgerRow[]}>();
+  const remainder:LedgerRow[]=[];
+  for(const x of eventRows){const k=normalizedRef(x.r.entity);if(!k){remainder.push(x);continue;}const g=groups.get(k)??{title:x.r.entity,entries:[]};g.entries.push(x);groups.set(k,g);}
+  for(const x of selected.filter(x=>!eventRows.includes(x))){
+   const candidateKeys=x.field==='timeline_beats'?[...new Set([...array(x.r.related_event),...array(x.r.related_events)].map(normalizedRef).filter(k=>groups.has(k)))]:x.field==='session_entity_mentions'?[normalizedRef(x.r.entity)].filter(k=>groups.has(k)):[];
+   if(x.field==='timeline_beats'&&!candidateKeys.length){for(const [k,g] of groups)if(g.entries.some(e=>[...array(e.r.beat_id),...array(e.r.beat_ids)].map(String).includes(String(x.r.id))))candidateKeys.push(k);}
+   if(candidateKeys.length===1)groups.get(candidateKeys[0])!.entries.push(x);else remainder.push(x);
+  }
+  for(const g of groups.values())cards+='<details class="session-entry dm-record-group" open><summary><span class="session-entry-title">'+(plainTitle(await value(g.title))||'Recorded event')+'</span><span class="dm-record-label">'+g.entries.length+' records</span></summary><div class="session-entry-inner">'+(await Promise.all(g.entries.map(card))).join('')+'</div></details>';
+  cards+=(await Promise.all(remainder.map(card))).join('');
+ }else if(['arcs','faction_movements','locations','npcs'].includes(section)){
   const groups=new Map<string,{title:unknown;entries:LedgerRow[]}>();
   for(const x of selected){const key=groupKey(x);const group=groups.get(normalizedRef(key))??{title:key,entries:[]};group.entries.push(x);groups.set(normalizedRef(key),group);}
   for(const g of groups.values()){
    const rendered=plainTitle(await value(g.title))||'Recorded group';
    const children=(await Promise.all(g.entries.map(card))).join('');
-   cards+='<details class="session-entry dm-record-group"><summary><span class="session-entry-title">'+rendered+'</span><span class="dm-record-label">'+g.entries.length+' records</span></summary><div class="session-entry-inner">'+children+'</div></details>';
+   cards+='<details class="session-entry dm-record-group" open><summary><span class="session-entry-title">'+rendered+'</span><span class="dm-record-label">'+g.entries.length+' records</span></summary><div class="session-entry-inner">'+children+'</div></details>';
   }
  }else cards=(await Promise.all(selected.map(card))).join('');
  return wrap(prefix+'<p class="dm-ledger-count">'+selected.length+' dated records</p><div class="session-entry-list">'+cards+'</div>');

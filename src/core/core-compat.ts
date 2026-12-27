@@ -13,6 +13,7 @@ import {renderDmBlock} from '../renderers/dm-ledger.js';
 import {projectNpc} from './npc-projection.js';
 import {projectSessionNative,type SessionProjection} from './session-native-projection.js';
 import {renderSessionNative} from '../renderers/session-native.js';
+import {renderPlayerSummaryDetail} from '../renderers/player-summary-native.js';
 import {basename,dateKey,linkTarget} from './chronology.js';
 const {buildIndex,entriesFor,questStatus,questObjectiveModel,latestKnownHolder,itemActivityGroups,itemActivityCategory,itemStateChangeModel}=engine;
 const {aggregate}=relationships;
@@ -107,7 +108,7 @@ export class CorePreview {
    // Both canonical legacy and schema-2 Session Summary receivers use the
    // native presentation. Long Summary and journals retain their own adapters.
    // A legacy receiver must explicitly reference its exact dated owner.
-   if(note.data.type==='sessionsummary'&&(note.data.note_schema_version===2||Object.hasOwn(note.data,'session_tracking_note'))){
+   if(['sessionsummary','longsummary'].includes(String(note.data.type))&&(note.data.note_schema_version===2||Object.hasOwn(note.data,'session_tracking_note'))){
     if(!this.sessionNativeCache.has(note.path))this.sessionNativeCache.set(note.path,projectSessionNative(note,owner,[...this.owners.values()],this.visibleNotes,this.paths));
     const native=this.sessionNativeCache.get(note.path);
     if(!native){this.warning('CORE_SESSION_NATIVE_OWNER_UNVERIFIED');return '<p>Verified Session Tracking source unavailable for this preview.</p>';}
@@ -178,69 +179,20 @@ export class CorePreview {
   if(!actor||linkTarget(note.data.character).includes('#')||!this.journalActors.has(actor.path)){this.warning('CORE_JOURNAL_ACTOR_UNAVAILABLE');return missing('Character identity unavailable; no Tracking records displayed.');}
   if(note.data.session_tracking_note!=null&&(linkTarget(note.data.session_tracking_note).includes('#')||this.resolve(note.data.session_tracking_note,campaign)?.path!==owner.path)){this.warning('CORE_JOURNAL_OWNER_MISMATCH');return missing('The journal’s Tracking reference does not match this session.');}
   const own=(r:Metadata)=>this.resolve(r.character,campaign)?.path===actor.path;
-  const rows=(key:string)=>array(owner.data[key]).filter((r):r is Metadata=>record(r)&&isSessionRecord(r,date)&&(!r.event_date||r.event_date===date));
+  const rows=(key:string)=>{
+   const all=array(owner.data[key]).filter(record),ids=new Map<string,number>();
+   for(const r of all)if(typeof r.id==='string'&&r.id.trim())ids.set(r.id,(ids.get(r.id)??0)+1);
+   return all.filter(r=>isSessionRecord(r,date)&&(!r.event_date||r.event_date===date)&&(!r.id||typeof r.id==='string'&&ids.get(r.id)===1));
+  };
   const nested=(v:unknown)=>array(v).filter(x=>typeof x==='string'?!!x.trim():record(x)&&isSessionRecord(x,date)&&(!x.event_date||x.event_date===date));
   const clean=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()&&!['[None]','[Unknown]'].includes(v.trim());
   const select=rows('player_spotlights').filter(own);
   const spotlight=select.length===1&&(!select[0].source_player_summary||this.resolve(select[0].source_player_summary,campaign)?.path===note.path)?select[0]:undefined;
   if(select.length&&!spotlight)this.warning('CORE_JOURNAL_SPOTLIGHT_AMBIGUOUS');
   const arcs=rows('character_arcs').filter(own);
-  const opened=params.get('collapsed')==='false'?' open':'';
-  const card=async(title:unknown,body:string,ordinal:number)=>'<details class="session-entry"'+opened+'><summary><span class="session-entry-step">'+String(ordinal).padStart(2,'0')+'</span><span class="session-entry-title">'+(sanitizeHtml(await value(title),{allowedTags:[],allowedAttributes:{}}).replace(/\s+/g,' ').trim()||'Recorded entry')+'</span></summary><div class="session-entry-inner">'+body+'</div></details>';
-  const textRows=async(v:unknown)=>{const out:string[]=[];for(const x of nested(v)){const t=typeof x==='string'?x:record(x)?x.text??x.observation:undefined;if(clean(t))out.push('<li>'+await value(t)+'</li>');}return out.length?'<ul>'+out.join('')+'</ul>':'';};
-  const evidence=async(v:unknown)=>{const html=await textRows(v);return html?'<div><strong>Recorded evidence:</strong>'+html+'</div>':'';};
-  const cards:string[]=[];
-  if(section==='changes'){
-   for(const arc of arcs.filter(a=>clean(a.development)&&!['unchanged','unknown'].includes(String(a.change??'').toLowerCase()))){
-    cards.push(await card(arc.title??'Character development',await this.fields(arc,['change','status','development','known_goal','prior_state','interpretation','next_step','related_quests'],value)+await evidence(arc.evidence),cards.length+1));
-   }
-  }else if(section==='moments'){
-   // Directly stored character moments take precedence. Explicitly attributed
-   // highlight quotes and supported arc evidence can be shown as separate
-   // recorded accounts without assigning other participants' actions to the PC.
-   for(const m of nested(spotlight?.interesting_moments)){
-    const text=typeof m==='string'?m:record(m)?m.text:undefined;
-    if(!clean(text))continue;
-    const details=record(m)?await this.fields(m,['context','location','related_events','related_event'],value):'';
-    // The actual moment is immediately readable, not hidden under repeated
-    // generic "Memorable moment" labels. Only supplemental detail collapses.
-    cards.push('<div class="journal-moment"><span class="session-entry-step">'+String(cards.length+1).padStart(2,'0')+'</span><div>'+await value(text)+(details?await card(record(m)&&clean(m.title)?m.title:'More details',details,cards.length+1):'')+'</div></div>');
-   }
-   for(const h of rows('highlights')){
-    const attributed=this.resolve(h.character??h.actor,campaign)?.path===actor.path;
-    const spoken=this.resolve(h.quote_speaker,campaign)?.path===actor.path&&clean(h.quote);
-    if(!attributed&&!spoken)continue;
-    const content=(attributed?await this.fields(h,['summary','location','related_events','related_event'],value):'')+(spoken?'<div><strong>Recorded quote:</strong> '+await value(h.quote)+'</div>':'');
-    if(content)cards.push(await card(h.title??'Recorded highlight',content,cards.length+1));
-   }
-   if(!cards.length){
-    for(const arc of arcs){if(!clean(arc.development))continue;const e=await evidence(arc.evidence);if(e)cards.push(await card(arc.title??'Recorded development',await this.fields(arc,['development'],value)+e,cards.length+1));}
-   }
-  }else if(section==='quotes'){
-   for(const q of nested(spotlight?.quotes)){
-    if(!record(q)||!clean(q.text))continue;
-    if(q.speaker!=null&&this.resolve(q.speaker,campaign)?.path!==actor.path)continue;
-    if(q.quote_speaker!=null&&this.resolve(q.quote_speaker,campaign)?.path!==actor.path)continue;
-    cards.push('<blockquote class="journal-quote">'+await value(q.text)+(clean(q.context)?'<div class="journal-quote-context"><strong>Context:</strong> '+await value(q.context)+'</div>':'')+'</blockquote>');
-   }
-  }else if(section==='next'){
-   const steps=await textRows(spotlight?.next_steps);
-   if(steps)return '<section class="journal-next"><h4>Recorded next steps</h4>'+steps+'</section>';
-   for(const arc of arcs)if(clean(arc.next_step))cards.push(await card(arc.title??'Recorded next step',await this.fields(arc,['next_step','related_quests'],value),cards.length+1));
-   // Existing quest-associated handoffs are party follow-ups, not private intent.
-   const linked=new Set(arcs.flatMap(a=>array(a.related_quests)).map(q=>this.resolve(q,campaign)?.path).filter(Boolean));
-   if(linked.size)for(const h of rows('tracking_handoff')){
-    if(!clean(h.summary)||String(h.status??'open').toLowerCase()==='closed'||!h.thread_id)continue;
-    const threads=rows('continuity_threads').filter(t=>t.id===h.thread_id);
-    if(threads.length!==1||!array(threads[0].related_quests).some(q=>linked.has(this.resolve(q,campaign)?.path)))continue;
-    cards.push(await card('Related party follow-up',await this.fields(h,['summary','status'],value)+await this.fields(threads[0],['title','related_quests'],value),cards.length+1));
-   }
-  }
-  if(!cards.length){
-   if(!spotlight&&['moments','quotes','next'].includes(section)){this.warning('CORE_JOURNAL_SPOTLIGHT_MISSING');return missing('No matching recorded character spotlight for this session.');}
-   return missing('No matching entries recorded for this session.');
-  }
-  return '<section class="'+(section==='quotes'?'journal-quotes':'session-entry-list')+'" aria-label="Recorded character '+section+'">'+cards.join('')+'</section>';
+  const canonicalActor=this.visibleNotes.find(n=>n.path===actor.path);
+  if(!canonicalActor)return missing('Character identity unavailable; no Tracking records displayed.');
+  return renderPlayerSummaryDetail(section,owner,canonicalActor,spotlight,arcs,rows,r=>this.resolve(r,campaign)?.path,value,{expanded:params.get('collapsed')==='false',date,campaign});
  }
  private unsupported(){this.warning('CORE_DYNAMIC_BLOCK_UNSUPPORTED');return '<p>Unsupported Campaign Core block; omitted from this local preview.</p>';}
  private async fields(data:Metadata,keys:string[],value:(v:unknown)=>Promise<string>){

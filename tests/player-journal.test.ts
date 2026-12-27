@@ -23,7 +23,7 @@ test('player journal retains body and selects only same actor/date records, exac
  const html=r.renderedPages.find(p=>p.title==='Hero Summary - Test '+date)!.html;
  for(const s of ['Authored account untouched','Exact arc','Exact evidence','Exact moment','Exact quote','Exact context','Exact next step','Exact spotlight quote'])assert.match(html,new RegExp(s));
  assert.doesNotMatch(html,/COMMENT_SENTINEL|OTHER_|WRONG_DATE|SNAPSHOT_SENTINEL|ATTENDANCE_SENTINEL|NOT_HERO_ACTION|Hidden nested moment|Hidden quote sentinel|Hidden evidence|Other speaker sentinel|session-player-detail/);
- assert.match(html,/<details class="session-entry">/);assert.match(html,/January 2, 2026/);
+ assert.match(html,/<details class="session-native-row session-native-journal-card">/);assert.match(html,/January 2, 2026/);
 });
 test('journal does not select another note owner or ambiguous spotlight; authored prose stays readable',async()=>{
  const r=await build(vault({...data,[journal]:fm({...fields,session_tracking_note:'[[Other Tracking]]'},body)}),options);
@@ -48,4 +48,17 @@ test('hidden character identity prevents Tracking projection' ,async()=>{
  const r=await build(vault({...data,[actor]:fm({type:'player',wiki:{visibility:'hidden'}})}),options);
  const html=r.renderedPages.find(p=>p.title==='Hero Summary - Test '+date)!.html;
  assert.match(html,/Character identity unavailable/);assert.doesNotMatch(html,/Exact arc|Exact moment|Exact quote/);
+});
+
+test('native journal cards show authored moment summaries and bounded expansion without dropping any distinct account',async()=>{
+ const extra={type:'sessiontracking',session_date:date,player_spotlights:[
+  {id:'spot',character:'[[Hero]]',source_player_summary:'[['+journal.replace(/\.md$/,'')+']]',interesting_moments:Array.from({length:6},(_,i)=>'Recorded moment '+i),quotes:[{text:'Recorded quote',context:'Exact context'},{text:'PRIVATE_QUOTE',private:true}],next_steps:['Recorded next step']}],
+  character_arcs:[{id:'arc',character:'[[Hero]]',title:'Development title',change:'advanced',development:'Development preview',evidence:[{text:'Recorded evidence'}]},{id:'dup',character:'[[Hero]]',title:'DUPLICATE_ONE',development:'Duplicate'},{id:'dup',character:'[[Hero]]',title:'DUPLICATE_TWO',development:'Duplicate'}],
+  highlights:[{id:'attendance',title:'Attendance',summary:'ATTENDANCE_ONLY',participants:['[[Hero]]']},{id:'quote',title:'Quote',quote_speaker:'[[Hero]]',quote:'Hero quote',summary:'UNATTRIBUTED_ACTION'}]};
+ const r=await build(vault({...data,[tracking]:fm(extra)}),options),h=r.renderedPages.find(p=>p.title==='Hero Summary - Test '+date)!.html;
+ for(let i=0;i<6;i++)assert.match(h,new RegExp('Recorded moment '+i));
+ assert.match(h,/data-session-more="4"/);assert.match(h,/aria-expanded="false"/);
+ assert.match(h,/Development preview/);assert.match(h,/Recorded quotes \(1\)/);
+ assert.doesNotMatch(h,/ATTENDANCE_ONLY|UNATTRIBUTED_ACTION|PRIVATE_QUOTE|DUPLICATE_ONE|DUPLICATE_TWO/);
+ assert.ok(r.files.has('session-native.js'));
 });

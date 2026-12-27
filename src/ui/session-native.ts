@@ -74,6 +74,24 @@ export const sessionNativeCss=String.raw`
 .session-native-history-row{border-bottom:1px solid #344354;padding:10px 5px}
 .session-native-history-row:last-child{border-bottom:0}
 .session-native-history-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;color:#a8bbce;font-size:12px}
+/* Default ITS callout treatment: colored icon/title and a subtle tinted
+   background, with the normal reading text color in the body. */
+.reader-content .dm-callout{--dm-callout-color:82,139,212;border:0;padding:12px 16px;margin:5px 0;border-radius:6px;background:rgba(var(--dm-callout-color),.12);color:var(--wiki-text,#dce2e9);min-width:0;overflow:visible}
+.reader-content .dm-callout[data-callout=summary],.reader-content .dm-callout[data-callout=tip]{--dm-callout-color:83,190,182}
+.reader-content .dm-callout[data-callout=warning]{--dm-callout-color:230,129,63}
+.reader-content .dm-callout[data-callout=example]{--dm-callout-color:169,124,228}
+.reader-content .dm-callout[data-callout=info],.reader-content .dm-callout[data-callout=note]{--dm-callout-color:100,159,231}
+.dm-callout>.dm-callout-title{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;color:rgb(var(--dm-callout-color));font-weight:700;line-height:1.5;margin:0;padding:0;overflow-wrap:anywhere}
+.dm-callout>.dm-callout-title::-webkit-details-marker{display:none}
+.dm-callout-icon,.dm-callout-fold{flex:0 0 auto;color:inherit}
+.dm-callout-fold{margin-left:auto;transform:rotate(-90deg)}
+.dm-callout[open] .dm-callout-fold{transform:none}
+.dm-callout-body{padding-top:4px;min-width:0;color:var(--wiki-text,#dce2e9);overflow-wrap:anywhere}
+.dm-callout-body>:first-child{margin-top:4px}.dm-callout-body>:last-child{margin-bottom:0}
+@media(max-width:670px){.reader-content .dm-callout{padding:10px 12px}}
+
+.dm-record-preview{display:block;margin-top:4px;color:#dce2e9;font-weight:400;font-size:13px;overflow-wrap:anywhere}.dm-record-preview p{margin:0!important}.dm-record-group>summary{background:#243240}
+.session-native-journal-card>summary{align-items:flex-start}.session-native-journal-card .session-native-head{width:100%}.session-native-journal-card .session-native-head>div{margin-top:4px;font-weight:400}.session-native-journal-card .session-native-review-note{margin-top:0;margin-bottom:3px}.session-native-player-detail button[data-session-more]{margin-top:9px}
 .session-native-review-note{color:#b6a78a;font-size:12px;display:block;margin-top:8px}
 @media(max-width:670px){.session-native-grid,.session-native-overview-grid{grid-template-columns:1fr}.session-native-chronology,.session-native-highlights,.session-native-handoff,.session-native-unresolved,.session-native-spotlights{padding:9px}.session-native-actions{margin-left:0}.session-native-fact{grid-template-columns:minmax(0,1fr);gap:1px}.session-native-overview-main,.session-native-overview-tail{padding:12px}}
 `;
@@ -83,6 +101,13 @@ for(const widget of document.querySelectorAll('[data-session-widget]')){
  const filtered=()=>rows().filter(r=>!r.hidden);
  function setFilter(key){for(const b of widget.querySelectorAll('[data-session-filter]'))b.setAttribute('aria-pressed',String(b.dataset.sessionFilter===key));for(const row of rows())row.hidden=key!=='all'&&row.dataset.sessionKind!==key;}
  for(const b of widget.querySelectorAll('[data-session-filter]'))b.addEventListener('click',()=>setFilter(b.dataset.sessionFilter));
+ for(const b of widget.querySelectorAll('[data-session-more]')){
+  const limit=Number(b.dataset.sessionMore);if(!Number.isSafeInteger(limit)||limit<1)continue;
+  const paint=all=>{rows().forEach((r,i)=>r.hidden=!all&&i>=limit);b.setAttribute('aria-expanded',String(all));b.textContent=all?'Show fewer moments':'Show more ('+(rows().length-limit)+' more)';};
+  // The sanitized server HTML can omit boolean hidden attributes. Apply the
+  // declared initial state at startup, not only after the first click.
+  paint(false);b.addEventListener('click',()=>paint(b.getAttribute('aria-expanded')!=='true'));
+ }
  for(const b of widget.querySelectorAll('[data-session-expand],[data-session-collapse]'))b.addEventListener('click',()=>{for(const row of filtered())row.open=b.hasAttribute('data-session-expand');});
  widget.addEventListener('click',event=>{
   const btn=event.target.closest('[data-session-jump]');if(!btn)return;

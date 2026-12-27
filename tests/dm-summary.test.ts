@@ -19,10 +19,16 @@ function mem(overrides:Record<string,string>={}){const all={...files,...override
 test('DM Summary renders all twelve ledgers, preserves authored preparation, and withholds hidden, stale and duplicate records',async()=>{
  const {vault}=mem(),r=await build(vault,{audience:'dm',notes:[],campaigns:['Test'],campaignPreview:true});
  assert.equal(r.preview?.rendered,2);const h=r.renderedPages.find(x=>x.title===('Test '+date+' DM Summary'))!.html;
- for(const x of ['DM only','WARNING_MARKER','OPENING_MARKER','PREP_MARKER','PRIVATE_DM_SENTINEL','SCENE_MARKER','INDEPENDENT_MARKER','QUEST_MARKER','DECISION_MARKER','THREAD_MARKER','HANDOFF_MARKER','RELATIONSHIP_MARKER','REVERSE_MARKER','ORPHAN_MARKER','EVENT_MARKER','FACTION_MARKER','WORLD_MARKER','MENTION_MARKER','LOCATION_MARKER','MYSTERY_MARKER','ARC_MARKER','ITEM_MARKER','40 platinum','Explicit scene locations','Mention / reference','Read','Related continuity thread'])if(x!=='Read')assert.ok(h.includes(x),x);
+ for(const x of ['DM Notes','WARNING_MARKER','OPENING_MARKER','PREP_MARKER','PRIVATE_DM_SENTINEL','SCENE_MARKER','INDEPENDENT_MARKER','QUEST_MARKER','DECISION_MARKER','THREAD_MARKER','HANDOFF_MARKER','RELATIONSHIP_MARKER','REVERSE_MARKER','ORPHAN_MARKER','EVENT_MARKER','FACTION_MARKER','WORLD_MARKER','MENTION_MARKER','LOCATION_MARKER','MYSTERY_MARKER','ARC_MARKER','ITEM_MARKER','40 platinum','Explicit scene locations','Mention / reference','Read','Related continuity thread'])if(x!=='Read')assert.ok(h.includes(x),x);
  assert.equal(h.match(/class="dm-ledger"/g)?.length,12);
+ assert.doesNotMatch(h,/>Dated session developments<|>Relevant entity and world records</);
+ assert.match(h,/>Resume Here</);
+ assert.match(h,/>Preparation</);
+ assert.match(h,/>Historical account needs review</);
  assert.equal(h.split('ITEM_MARKER').length,2);assert.equal(h.split('RELATIONSHIP_MARKER').length,2);
- assert.match(h,/dm-private-notes"><summary>/);
+ assert.doesNotMatch(h,/dm-private-banner|dm-private-notes|DM-Only Notes|Private preparation|This page is never included in a player export/);
+ assert.ok([...h.matchAll(/<details class="callout dm-callout" data-callout="[^"]+"([^>]*)>/g)].every(m=>/\bopen\b/.test(m[1])));
+ assert.match(h,/dm-callout-icon/);
  assert.doesNotMatch(h,/HIDDEN_TRACKING|SNAPSHOT_SENTINEL|DUPLICATE_A|DUPLICATE_B|WRONG_DAY_MARKER|PRIVATE_NESTED|CLOSED_HANDOFF|session-report|session-embed|\[!warning\]/);
 });
 test('explicit player approval, links, transclusion and Quartz staging cannot include DM pages or read their sources',async()=>{
@@ -55,4 +61,16 @@ test('DM-only asset is rendered privately but excluded from player HTML and Quar
  assert.ok(![...player.files.keys()].some(p=>p.startsWith('assets/')));assert.ok(!reads.includes(asset));
  const stage=await stageQuartz(vault,{audience:'players',notes:[],campaigns:['Test']});
  assert.ok(![...stage.files.keys()].some(p=>p.startsWith('assets/')));assert.ok(!reads.includes(dm));
+});
+
+test('only redundant renderer wrappers flatten; authored warning and non-renderer callouts remain',async()=>{
+ const modern=body.replace('Dated session developments','Recorded developments (Session Tracking)').replace('> ```session-report\n> section: key_events','> An authored introduction.\n> ```session-report\n> section: key_events').replace('## Next Session Handoff\n','## Next Session Handoff\n> [!tip]- Outstanding handoffs (authoritative Tracking)\n').replace('## DM-Only Notes\n','## DM-Only Notes\n> [!note]- Relevant entity and world records\n> AUTHORED_CONTEXT_MARKER\n\n');
+ const {vault}=mem({[dm]:fm(metadata,modern)});
+ const r=await build(vault,{audience:'dm',notes:[dm]});
+ const h=r.renderedPages[0].html;
+ assert.equal(h.match(/class="dm-ledger"/g)?.length,12);
+ assert.match(h,/An authored introduction/);
+ assert.doesNotMatch(h,/>Recorded developments \(Session Tracking\)<|>Outstanding handoffs \(authoritative Tracking\)</);
+ assert.equal(h.match(/>Relevant entity and world records</g)?.length,1);
+ assert.match(h,/AUTHORED_CONTEXT_MARKER/);
 });

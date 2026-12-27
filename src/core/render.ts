@@ -1,3 +1,4 @@
+import { linkLabel } from './pc-labels.js';
 import { CorePreview, coreHashes, dynamicFence } from './core-compat.js';
 import { renderSummary } from '../renderers/summary.js';
 import { isDmSummary, isPlayerJournal, summaryKind } from './summaries.js';
@@ -103,7 +104,7 @@ export class Renderer {
       const context={
         value:(v:unknown)=>this.value(v,note,next,coreBody),image:(v:unknown)=>this.image(v,note),nativeInfobox:coreBody&&this.audience==='dm',
         notes:[...this.resolver.visible.values()],
-        dateLink:(target:ProjectedNote,label:string)=>'<a href="'+target.slug+'.html">'+escape(label)+'</a>',
+        dateLink:(target:ProjectedNote,label:string)=>'<a href="'+target.slug+'.html">'+escape(this.audience==='dm'?linkLabel(target,this.audience,label):label)+'</a>',
         diagnostic:(code:string)=>this.diagnostics.push({code,severity:'warning'}),
       };
       let content:string;
@@ -123,7 +124,7 @@ export class Renderer {
   private entityContext(note:ProjectedNote,stack:string[]):EntityPageContext{
     return {value:v=>this.value(v,note,stack,true),image:v=>this.image(v,note),markdown:v=>this.markdown(v,note,stack,false,true),nativeInfobox:this.audience==='dm'&&!!this.core,
       notes:[...this.resolver.visible.values()],resolve:r=>this.findMarkdownLink(r,note,true).found,
-      dateLink:(target,label)=>'<a href="'+target.slug+'.html">'+escape(label)+'</a>',
+      dateLink:(target,label)=>'<a href="'+target.slug+'.html">'+escape(this.audience==='dm'?linkLabel(target,this.audience,label):label)+'</a>',
       diagnostic:code=>this.diagnostics.push({code,severity:'warning'})};
   }
   participant(reference:string,note:ProjectedNote,profilePreview=false):string|undefined {
@@ -133,7 +134,7 @@ export class Renderer {
     if(!found)return this.audience==='players'?undefined:placeholder;
     if(fragment)fail('ANCHOR_REFERENCE_UNSUPPORTED');
     const alias=reference.trim().replace(/^\[\[/,'').replace(/\]\]$/,'').split('|')[1];
-    return '<a href="'+found.slug+'.html">'+escape(this.audience==='players'?found.title:alias??found.title)+'</a>';
+    return '<a href="'+found.slug+'.html">'+escape(linkLabel(found,this.audience,alias))+'</a>';
   }
   async image(value:unknown,note:ProjectedNote):Promise<string> {
     const url=await this.assets.image(value,note);
@@ -221,7 +222,7 @@ export class Renderer {
           if(!found){t.content=placeholder;continue;}
           if(fragment)fail('ANCHOR_REFERENCE_UNSUPPORTED');
           if(t.meta?.embed)t.content='<section class="transclusion">'+await this.page(found,stack)+'</section>';
-          else t.content='<a href="'+found.slug+'.html">'+escape(this.audience==='players'?found.title:label??found.title)+'</a>';
+          else t.content='<a href="'+found.slug+'.html">'+escape(linkLabel(found,this.audience,label))+'</a>';
         } else if(t.type==='image') {
           const src=String(t.attrGet('src')??'');
           t.type='html_inline';t.content=await this.image(decode(src),note);t.children=null;
@@ -234,13 +235,13 @@ export class Renderer {
             if(found&&fragment)fail('ANCHOR_REFERENCE_UNSUPPORTED');
           }
           t.type='html_inline';t.tag='';t.nesting=0;
-          t.content=found?'<a href="'+found.slug+'.html">'+escape(found.title)+'</a>':placeholder;
+          t.content=found?'<a href="'+found.slug+'.html">'+escape(linkLabel(found,this.audience))+'</a>':placeholder;
           for(let j=i+1;j<=end&&j<items.length;j++){items[j].type='html_inline';items[j].content='';items[j].children=null;items[j].tag='';items[j].nesting=0;}
         }
       }
     };
     await process(tokens);
-    return sanitizeHtml(md.renderer.render(tokens,md.options,{}),{allowedTags:[...sanitizeHtml.defaults.allowedTags,'img','section','figure','figcaption','aside','header','button','output','details','summary'],allowedAttributes:{a:['href'],blockquote:['class'],img:['src','alt','loading'],span:['class'],section:['class','data-callout','aria-roledescription','aria-label','tabindex'],div:['class','hidden','aria-label','data-ci-panel','data-session-widget'],figure:['class','hidden','role','aria-roledescription','aria-label'],aside:['class','aria-label'],header:['class'],details:['class','open','hidden','data-session-kind','data-session-scene'],summary:['class'],button:['type','class','data-carousel-prev','data-carousel-next','data-carousel-expand','data-carousel-index','data-ci-tab','data-session-filter','data-session-expand','data-session-collapse','data-session-jump','aria-label','aria-pressed'],output:['class','aria-live','aria-atomic'],h1:['id'],h2:['id'],h3:['id'],h4:['id'],h5:['id'],h6:['id']},allowedSchemes:[],allowProtocolRelative:false});
+    return sanitizeHtml(md.renderer.render(tokens,md.options,{}),{allowedTags:[...sanitizeHtml.defaults.allowedTags,'img','section','figure','figcaption','aside','header','button','output','details','summary'],allowedAttributes:{a:['href'],blockquote:['class'],img:['src','alt','loading'],span:['class'],section:['class','data-callout','aria-roledescription','aria-label','tabindex'],div:['class','hidden','aria-label','data-ci-panel','data-session-widget'],figure:['class','hidden','role','aria-roledescription','aria-label'],aside:['class','aria-label'],header:['class'],details:['class','open','hidden','data-session-kind','data-session-scene'],summary:['class'],button:['type','class','data-carousel-prev','data-carousel-next','data-carousel-expand','data-carousel-index','data-ci-tab','data-session-filter','data-session-expand','data-session-collapse','data-session-jump','data-session-more','aria-expanded','aria-label','aria-pressed'],output:['class','aria-live','aria-atomic'],h1:['id'],h2:['id'],h3:['id'],h4:['id'],h5:['id'],h6:['id']},allowedSchemes:[],allowProtocolRelative:false});
   }
 }
 function decode(s:string){try{return decodeURIComponent(s);}catch{fail('INVALID_LINK_ENCODING');}}

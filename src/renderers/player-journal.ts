@@ -3,6 +3,7 @@ import {isPlayerJournal,summaryKind} from '../core/summaries.js';
 import {fail,type ProjectedNote} from '../core/model.js';
 import type {EntityPageContext} from './entity-pages.js';
 import {isCharacterNote} from './entity-pages.js';
+import {normalizeSummaryCallouts} from '../core/summary-callouts.js';
 /** A journal owns its authored body. The related Tracking blocks are projections,
  * not replacement narrative or evidence of private thoughts. */
 export async function renderPlayerJournal(note:ProjectedNote,c:EntityPageContext,markdown:(body:string)=>Promise<string>){
@@ -34,7 +35,7 @@ export async function renderPlayerJournal(note:ProjectedNote,c:EntityPageContext
  if(sameSession.length===1)html+='<div><strong>Session</strong><span>'+c.dateLink(sameSession[0],'Read session summary')+'</span></div>';
  html+='</div>';
  if(typeof d.session_title==='string'&&d.session_title.trim())html+='<div class="journal-session-title">'+await c.value(d.session_title)+'</div>';
- if(note.body.trim())html+=await markdown(note.body);
+ if(note.body.trim())html+=await markdown(normalizeSummaryCallouts(note.body));
  else if(typeof d.summary==='string'&&d.summary.trim())html+='<h2>Stored journal summary</h2>'+await c.value(d.summary);
  else c.diagnostic('CORE_JOURNAL_BODY_MISSING');
  if(canonicalActor){

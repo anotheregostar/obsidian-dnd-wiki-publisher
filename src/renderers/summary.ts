@@ -1,6 +1,7 @@
 import { array, fail, type ProjectedNote } from '../core/model.js';
 import { dateKey,linkTarget } from '../core/chronology.js';
 import { summaryKind } from '../core/summaries.js';
+import {normalizeSummaryCallouts} from '../core/summary-callouts.js';
 /** Summaries own their Markdown body; no invented infobox or duplicated YAML sections. */
 export async function renderSummary(note:ProjectedNote,markdown:(body:string)=>Promise<string>,diagnostic:(code:string)=>void,privateCore=false):Promise<string> {
  const kind=summaryKind(note);
@@ -25,6 +26,6 @@ export async function renderSummary(note:ProjectedNote,markdown:(body:string)=>P
  }
  for(const date of array(note.data.session_date))if(!dateKey(date))fail('INVALID_SUMMARY_DATE');
  if(!note.body.trim())diagnostic('SUMMARY_BODY_NOT_INCLUDED');
- return markdown(note.body);
+ return markdown(privateCore&&kind==='longsummary'?normalizeSummaryCallouts(note.body):note.body);
 }
 
