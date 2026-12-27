@@ -25,7 +25,7 @@ const cases=[
  [W,'show objective checklist for Investigate the Icewind Dale Curse',/Objective checklist.*checklist[\s\S]*Contact|Objective checklist.*checklist[\s\S]*Harper/],
  [W,'show faction membership for Xanathar Guild',/Membership and affiliations/],
  [W,'show event participants for Meeting at the Seven Masks Theatre',/NPC\/PC Involvement · table · 5 recorded entries/],
- [W,'show current state for the stone',/Stone of Golorr — Current State/],
+ [W,'show current state for Stone of Golorr',/Stone of Golorr — Current State/],
  [W,'show physical features of Trollskull Manor',/Physical Features · section collection/],
  [W,'show chapter scenes for Trollskull Mystery',/Significant scenes · section collection/],
  [W,'show recent quests',/Lords of the Edge — Recent campaign activity \/ Recent Quests/],

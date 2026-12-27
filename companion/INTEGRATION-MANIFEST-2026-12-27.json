@@ -1,0 +1,434 @@
+{
+  "baseSourceCommit": "0cfd3a5a9972588d3b8cfb6ddbe3d2cafde461f5",
+  "baseTree": "0ba8efac81660e7095f04af727f99e7b338f1594",
+  "baseBenchmarkSHA256": "eb7f50ecd12aae2e0d8170b1a552c04fcc166b65191efd7b7ba6bbd1bec2bfe4",
+  "appearanceCandidateSHA256": "f24771b7406417f5cb9213f3896bd77c88f0bc803369c3ff8d6e44e98c494ba2",
+  "feedbackCandidateSHA256": "c18dcbce205c3af2f46e386c8f87176249c1057a586ae2f70144521ce2811cb6",
+  "publicSnapshot": "61a72e06595a549b436936ab1d6869bbff3e9eb3",
+  "privateDemoBase": "00f18655c864c8eefbd4d241ead788769d933f21",
+  "buildBundleSHA256": "19f998654ca584787167e408f189a7a30f9c2c0fdd5fcd29b1ef083592aa06eb",
+  "tests": {
+    "fullBenchmark": "145/145",
+    "segmentedBenchmark": "145/145",
+    "newSignedAndAppearanceTests": "9/9",
+    "fullLocalBaseline": "263/299",
+    "fullIntegrated": "272/308",
+    "unchangedFailures": 36,
+    "newFailures": 0,
+    "aiCalls": 0
+  },
+  "sourceOnly": true,
+  "approvedBrandPNGCount": 48,
+  "files": {
+    "companion/INTEGRATION-VERIFICATION-2026-12-27.md": {
+      "sha256": "efc171fc968fe0425b6e7ac5c1a3ad7d943b0ff888bd8fb365a65b72ae60af1f",
+      "gitBlobSha": "217d69ad3f3d5c498c97fc60e4607c4139376434",
+      "bytes": 5336
+    },
+    "companion/README.md": {
+      "sha256": "94921d4a792b2611ccfabe3eb37bfa826084dce7c31c05e920e2afa0c6e8d588",
+      "gitBlobSha": "5dfebbb9d102dc7e8421ca2157bd582be6c1867d",
+      "bytes": 35542
+    },
+    "companion/answer-links.mjs": {
+      "sha256": "335ca0d75775b723697b16cdcdfc21d218f31c245b24b144a919acf1ddfd06f8",
+      "gitBlobSha": "681a9802c6e1e9ec00b04711d2f7b491c8a91ac6",
+      "bytes": 5047
+    },
+    "companion/appearance.mjs": {
+      "sha256": "53133c165cbb81be496c1b3c564cf0cb78bc8bc1910e7f366d49c8520aeddefb",
+      "gitBlobSha": "eb448f73aca6ae6958d1291722750ae8639d0389",
+      "bytes": 2243
+    },
+    "companion/conversation.mjs": {
+      "sha256": "880fdacd3fec60308401a03042d7bc550585a41675b6c564b6c75e8d7004d54b",
+      "gitBlobSha": "430f441a1fd58bb43dfa29188ee7a41387c9fc61",
+      "bytes": 24419
+    },
+    "companion/demo/README.md": {
+      "sha256": "9245d2eec6dc3b3d3cd28a0b5574733eef38ddc2fd12b84ba56e6a88f096e114",
+      "gitBlobSha": "b4c001bf8fc2151497fd1443652523b5da103c82",
+      "bytes": 1875
+    },
+    "companion/demo/branding/archive/archive/app.png": {
+      "sha256": "ad0fd4752e1d948b10244a23faefbeef99392fd1bc59abbe02d3c3d1e7fcaf59",
+      "gitBlobSha": "03e768515c9ee976e1f5d73c1860af60c3573f77",
+      "bytes": 122508
+    },
+    "companion/demo/branding/archive/archive/favicon.png": {
+      "sha256": "d735a0049b8f55c17b999bf86d96c6dd1394faee81e0966652917ed35e9018b7",
+      "gitBlobSha": "f5372ff191802d2f9e076250614bcc7d87c7b9a8",
+      "bytes": 7726
+    },
+    "companion/demo/branding/archive/archive/glyph.png": {
+      "sha256": "bf299b6165137ac0f099d4241dacfffba68dd1319e769a49d9ef08cb6ff8e749",
+      "gitBlobSha": "89ec2fce8eb1b0c1633b1b9ad0e000eadfed12ba",
+      "bytes": 24003
+    },
+    "companion/demo/branding/archive/monolith/app.png": {
+      "sha256": "1bea332ab0c3f179ae0096e073f7113b0535248c97d0efce417fb43a19923ac2",
+      "gitBlobSha": "fa8d910c8727ca9e98577e89aec66c416b5f0f50",
+      "bytes": 99878
+    },
+    "companion/demo/branding/archive/monolith/favicon.png": {
+      "sha256": "69d6efff37d820d3cc3c0e34cf6225d4424489ef825b5cf1a42efdce840cb6e1",
+      "gitBlobSha": "4ad3110c64c57bb1221204d43d800eb0766c5c43",
+      "bytes": 6506
+    },
+    "companion/demo/branding/archive/monolith/glyph.png": {
+      "sha256": "5d3db886ace62a025fb8ba48ff0c474af659575646aa6f2543ac56e07400b434",
+      "gitBlobSha": "e03bc4a2508950b548c82e2703daf5053ab4c02d",
+      "bytes": 22222
+    },
+    "companion/demo/branding/archive/rune/app.png": {
+      "sha256": "8551130922a2ca37417b47222caf443f2ca0d75e9daf1126b675c3d0cc9747a6",
+      "gitBlobSha": "1eec3b1977ef271bb8e2af89b1a0e9191eb1921d",
+      "bytes": 108134
+    },
+    "companion/demo/branding/archive/rune/favicon.png": {
+      "sha256": "e9a9f6f26f9b8158204b5dce465cefba3542ab90e5120e8eba4e636027e3259f",
+      "gitBlobSha": "fac49d82839e3af0d49ef2e7c9fd91f60c5d6b1f",
+      "bytes": 6919
+    },
+    "companion/demo/branding/archive/rune/glyph.png": {
+      "sha256": "3f4dbe9350180e00301a00bdc1fef535d229b2c27778d79f326f5993e50474a8",
+      "gitBlobSha": "0955b91d2791852a3897351cf6be5762bda4a450",
+      "bytes": 21978
+    },
+    "companion/demo/branding/archive/waystone/app.png": {
+      "sha256": "c0928bde446b7dca2d5c4b326264fdbd8c3fe198188943a9fd8aa11488c5300d",
+      "gitBlobSha": "265ffb14e6664e5adeedbbeae1b2acfd23d9129f",
+      "bytes": 105472
+    },
+    "companion/demo/branding/archive/waystone/favicon.png": {
+      "sha256": "55d42bc12ae4cfb0a1dabdacc64123d4fb2cde7c15f68f9cf0a6d3a921e42b38",
+      "gitBlobSha": "fe0e71487e82ecb3f22db17b74f71e4c19b691a9",
+      "bytes": 6806
+    },
+    "companion/demo/branding/archive/waystone/glyph.png": {
+      "sha256": "4f67cc6915d65e8516613523c3ff10b1e234f5c9f6b98319522cea4f1d37389f",
+      "gitBlobSha": "c8f9788ecd00522192ec2cee3ae19664d445f543",
+      "bytes": 22653
+    },
+    "companion/demo/branding/monolith/archive/app.png": {
+      "sha256": "9ce02fbf9328b9b7011cdb426df2669d181e86d7d82f29542d96cd3599889558",
+      "gitBlobSha": "969472f347a565d04704a3dd05ae5764ea75877c",
+      "bytes": 96115
+    },
+    "companion/demo/branding/monolith/archive/favicon.png": {
+      "sha256": "a51ac25b6ee75ca3e94b39732725bbc38836eb9b96629794fc9e334c69fb7d7e",
+      "gitBlobSha": "8fd17d861980b0d81eaaf845096e6542995bf8ee",
+      "bytes": 5644
+    },
+    "companion/demo/branding/monolith/archive/glyph.png": {
+      "sha256": "ddd586f96751534d79850f1d2efd4a9a50bff6b74d05a3ba0384a1919cc2e3b9",
+      "gitBlobSha": "a67a71367b780b0abc78b6d6e22cf34edc2cde28",
+      "bytes": 16749
+    },
+    "companion/demo/branding/monolith/monolith/app.png": {
+      "sha256": "adda8419427900d76e0468278aa9ff5e6124c6b82652841d702efa391ed77890",
+      "gitBlobSha": "7162a83f18abe486599e5bb22e14b6bef767037c",
+      "bytes": 109819
+    },
+    "companion/demo/branding/monolith/monolith/favicon.png": {
+      "sha256": "80ed4f54ea80e8f03657b81b2d07b9829d8057bffc0bfeed706b64945458220e",
+      "gitBlobSha": "8fbab72eaebfbaf5836db44d058dad168114d4b4",
+      "bytes": 6549
+    },
+    "companion/demo/branding/monolith/monolith/glyph.png": {
+      "sha256": "8a518307273824f8f5c30613645d4dd99c02a50be5ed270575739905ff70c665",
+      "gitBlobSha": "049761958ec7eb0084b26698b29c4649158a8681",
+      "bytes": 19113
+    },
+    "companion/demo/branding/monolith/rune/app.png": {
+      "sha256": "70505435629844e498fec728e3fe4294154d7e46713290878b17b9eef144f34c",
+      "gitBlobSha": "cfe835121e7cc4fb63a5e17dddc65804e1adcac1",
+      "bytes": 96070
+    },
+    "companion/demo/branding/monolith/rune/favicon.png": {
+      "sha256": "113bf1330771eff75557f4bc92be72d85b328ff4edfe8d484431a84be2c474bc",
+      "gitBlobSha": "2977fb51fc2d4b61dfbdc98050a8019c66f79781",
+      "bytes": 5806
+    },
+    "companion/demo/branding/monolith/rune/glyph.png": {
+      "sha256": "c637b51f849ea358dee422d87caa769d16d040897e153783a73be9f8df74bebe",
+      "gitBlobSha": "2676dda956073154f740d2a0375d7eccba02d933",
+      "bytes": 18006
+    },
+    "companion/demo/branding/monolith/waystone/app.png": {
+      "sha256": "0db47e54cca0403f70327dd677a253d47b6e5c5092c616c9836df9bebda1db23",
+      "gitBlobSha": "6dfd5d044400d5f10de31ae35aa99074b5052d7b",
+      "bytes": 103259
+    },
+    "companion/demo/branding/monolith/waystone/favicon.png": {
+      "sha256": "f0270d5db5036c00a43b01fc0d55b97aa51231f6d43ae27760852914e43cddc3",
+      "gitBlobSha": "1477c6568b7eee47add9f494e2884eb12fd34d08",
+      "bytes": 6105
+    },
+    "companion/demo/branding/monolith/waystone/glyph.png": {
+      "sha256": "39b9b10fb9412250a46b085a8010693e84d345aa529bf250192ca6df97b19c34",
+      "gitBlobSha": "3462edd36246bc0f8fb0d0d871fb292fa76c4dff",
+      "bytes": 18110
+    },
+    "companion/demo/branding/rune/archive/app.png": {
+      "sha256": "43402b40a5fc9bf615b47d090d3bf66406be3a481cab58e3913522ba3e290f83",
+      "gitBlobSha": "8fe03b4e9ed10ad9983294a807d27429662cb144",
+      "bytes": 96683
+    },
+    "companion/demo/branding/rune/archive/favicon.png": {
+      "sha256": "1ba0eea1caa951fa837db3769cd6ebe4911849a2141f37b97266c5bc0fce054b",
+      "gitBlobSha": "dbd192f73ae82e55a34307895d0e1caf2f2fa2de",
+      "bytes": 6109
+    },
+    "companion/demo/branding/rune/archive/glyph.png": {
+      "sha256": "e2305a89ca64ae8521ab495496f12722715a876bc8fa7ecf5edb2aeae45e2484",
+      "gitBlobSha": "72b54e25654068a4fd051550e8230cc5381abaf6",
+      "bytes": 16163
+    },
+    "companion/demo/branding/rune/monolith/app.png": {
+      "sha256": "f4b8362847a576535d0953969f0fb070393be029dc9f311b8fb50c389fd209e7",
+      "gitBlobSha": "458c9257b0932f34589c11b96bf32c1907c7ac06",
+      "bytes": 94958
+    },
+    "companion/demo/branding/rune/monolith/favicon.png": {
+      "sha256": "0c19cee16175fe21336f1cf5213d54d17b99cf82346ae314be51940f6104c82b",
+      "gitBlobSha": "7deedcb44881528055d62053e359a7c8d657bb0e",
+      "bytes": 6222
+    },
+    "companion/demo/branding/rune/monolith/glyph.png": {
+      "sha256": "d86c367d7288c80cea34e5e558f78e0d7ff8f3596b5a1d18bb8b281c2c16744a",
+      "gitBlobSha": "f0b8d8828cc4b9d143e18ece5158a072e7d479b1",
+      "bytes": 15811
+    },
+    "companion/demo/branding/rune/rune/app.png": {
+      "sha256": "d08c38b51760ea649a4c478eb753b75e3734396cf45bf712afbf5460abfb657d",
+      "gitBlobSha": "d2fbf530b602b51833da71eaad89469001a4b3c8",
+      "bytes": 122805
+    },
+    "companion/demo/branding/rune/rune/favicon.png": {
+      "sha256": "cb14a968138d819ae9041be87a849b7aacf5e364d0735041ccca843aa217f0fc",
+      "gitBlobSha": "350829388fae9d5170ba20e80cc64adbfcd9e494",
+      "bytes": 6867
+    },
+    "companion/demo/branding/rune/rune/glyph.png": {
+      "sha256": "873ee4cae523f62b16cf5a319af30c335ce2ed3a93874a9668ac46a4c4639d88",
+      "gitBlobSha": "412c80474b180aba1e421b2d8db3c65b494f76b9",
+      "bytes": 18641
+    },
+    "companion/demo/branding/rune/waystone/app.png": {
+      "sha256": "76e2c2de20447a6a01a4184f44a216e8005f27ff3c9a8228434eeb5e514f520e",
+      "gitBlobSha": "a400033724e5900af48b3ed0c47f07025e4b4421",
+      "bytes": 104433
+    },
+    "companion/demo/branding/rune/waystone/favicon.png": {
+      "sha256": "578c94809dae57aaf042f25187e60c7f811ed7fde994c3a74b96d498c5f2f278",
+      "gitBlobSha": "93f5b1f40cabe6f9ec43424396f3981cf43109db",
+      "bytes": 6382
+    },
+    "companion/demo/branding/rune/waystone/glyph.png": {
+      "sha256": "78cd9b05c00fc58161d8ca4cb2d3d294f6df59a4591991ff44103f3823ee93f7",
+      "gitBlobSha": "7e00b3fe3f7e262de65b1562a669b9f81dc04d5c",
+      "bytes": 16775
+    },
+    "companion/demo/branding/waystone/archive/app.png": {
+      "sha256": "ca6720ca87cebf3649e47a33cf67b93d453e37bff53738d5a5b484112455799c",
+      "gitBlobSha": "cb113cc17d6fe2d17bf7ab03b2b16b5286d4e590",
+      "bytes": 94096
+    },
+    "companion/demo/branding/waystone/archive/favicon.png": {
+      "sha256": "129af82e246f2224dca29c21097f046737f6ebdda85922c7e007f452b0c425c6",
+      "gitBlobSha": "3c27af9e447b74f19dbc9322d615baa59b1757ca",
+      "bytes": 6067
+    },
+    "companion/demo/branding/waystone/archive/glyph.png": {
+      "sha256": "febf2e75a40b2a42148a33915eb7b4d6374638c65049cfb2124a453192bcb91e",
+      "gitBlobSha": "74b24d8d0eb4fa0e48b5589d5e5143aa11c052aa",
+      "bytes": 19243
+    },
+    "companion/demo/branding/waystone/monolith/app.png": {
+      "sha256": "530b644d8c4b8126da910cbb440b2d68a6e629edbaf549091babc3c338ba0bd5",
+      "gitBlobSha": "374bbae549a956a8269319fb2cca26f67588b271",
+      "bytes": 94682
+    },
+    "companion/demo/branding/waystone/monolith/favicon.png": {
+      "sha256": "02cadacf94f93b22460c5ae61e0925d0689d7cd45d7c3cc5784dd7f572ee8d8e",
+      "gitBlobSha": "de50c98082bff097ba0f7fa8ba8598e2c58aec5c",
+      "bytes": 5848
+    },
+    "companion/demo/branding/waystone/monolith/glyph.png": {
+      "sha256": "85606750259c6c402a92d93efb649b4009fcc888877060e65e61ab8f50c9b67e",
+      "gitBlobSha": "76059aee453058c51b4f729cbabdfdee020315d3",
+      "bytes": 18721
+    },
+    "companion/demo/branding/waystone/rune/app.png": {
+      "sha256": "2c736fb4f2e547975b824dcfe3ab5c057526fa15ff0bf4c86dbd36666e60741d",
+      "gitBlobSha": "0f0d53ae7bd6f09123e20960c634ccaacbce0cd3",
+      "bytes": 101461
+    },
+    "companion/demo/branding/waystone/rune/favicon.png": {
+      "sha256": "4e83f5cd69ce7f6c72f3df5edea2963403784a297327803cf2d1a1cb55e671bf",
+      "gitBlobSha": "0bfcf818ab54014d2529a9b4f28d07f94f5f9157",
+      "bytes": 6140
+    },
+    "companion/demo/branding/waystone/rune/glyph.png": {
+      "sha256": "9832fbd2e73e13615d3464033176e5c161e25d067d5d2636a2ee4df8252888d5",
+      "gitBlobSha": "28d671d55842b6b6bfb300fece8c8d703cad1d23",
+      "bytes": 19974
+    },
+    "companion/demo/branding/waystone/waystone/app.png": {
+      "sha256": "91520a50c0d08de5215a89acaa33187843ecc85be0e827f01626e47e36ef4a18",
+      "gitBlobSha": "b4623a97d2ff4a758e2a57ebc2d9efeea46a5b99",
+      "bytes": 116767
+    },
+    "companion/demo/branding/waystone/waystone/favicon.png": {
+      "sha256": "f366f799cbe6ded9cc8f501168ed84e863b530e252fc747b99cc8f25dc580272",
+      "gitBlobSha": "abb4b3a0e7ac8429744c5c034240cad9b5bff95b",
+      "bytes": 7093
+    },
+    "companion/demo/branding/waystone/waystone/glyph.png": {
+      "sha256": "9269588dd53e2fd53747029cd1117d719150f1116ada12d60dc564d7a11f48cb",
+      "gitBlobSha": "48a9c8c6b85e6c7c24c801c248b9be3e100cd132",
+      "bytes": 21949
+    },
+    "companion/demo/browser-test.mjs": {
+      "sha256": "2639e61fe86cabca746e94462bedd76f86936336f13399510ddfc135a0dcf7bc",
+      "gitBlobSha": "8cd7101515d355fd79189ed3f35caa31610f4a43",
+      "bytes": 8555
+    },
+    "companion/demo/build.mjs": {
+      "sha256": "ec021ef6f47cd73f8917a5ee07bb13e4bed218717e2febea0b96a41e0dcbac8d",
+      "gitBlobSha": "159ec743c0ec71d18bce71b96acd35e174d37e84",
+      "bytes": 2049
+    },
+    "companion/demo/index.html": {
+      "sha256": "0576ee4eb9c1664075b8e94267fbc8d39827b838367b9421b5b595e5afbe988c",
+      "gitBlobSha": "b4c4b7d8f011c7041757007f8a5de75bb47f1c60",
+      "bytes": 4328
+    },
+    "companion/demo/src/app.mjs": {
+      "sha256": "1bce09b4215f52497c071fe2c889c01a853e2423eed44133fea34dc7dc0def85",
+      "gitBlobSha": "15536fe6b4318a13cd039547e9e008faf31a6e28",
+      "bytes": 13893
+    },
+    "companion/demo/src/appearance-ui.mjs": {
+      "sha256": "9f39c6b7cc6d75c4c773f166768d081dd97ba944dd1c5e7c4644dd589cd710cd",
+      "gitBlobSha": "ee3f93e68a573f47db53380ee7edc2364960af5c",
+      "bytes": 2372
+    },
+    "companion/demo/src/question-benchmark.json": {
+      "sha256": "e53d0ce37eb0d3c8c666b89bb55e06e1c0015532bbe69a16109fad0b5bc897dd",
+      "gitBlobSha": "4a73c3ea8112104a982418701a90b77553515ff6",
+      "bytes": 14990
+    },
+    "companion/demo/style.css": {
+      "sha256": "80861d40baa65b24dd3064f2502c718dfa3b6cd81760e469c948e408544f750a",
+      "gitBlobSha": "ddd14dcc05508de91f177d30cc3ed6bd781b124c",
+      "bytes": 16234
+    },
+    "companion/engine.mjs": {
+      "sha256": "ed7f1480e4de2e04a81749ea39cf999ef4dd40fdf269dfda25e89279734cd5f8",
+      "gitBlobSha": "a81533d442a7d386e12ac7a3f56c98b6b88e42f9",
+      "bytes": 56452
+    },
+    "companion/feedback.mjs": {
+      "sha256": "440468c5d82f7cfeb9b2fd5d7c7aa393e840d0940df00b39c7e700eb561d96ed",
+      "gitBlobSha": "06fb0ff419ffd5b71c0661133d3a90a2275f4d2e",
+      "bytes": 8582
+    },
+    "companion/feedback.sql": {
+      "sha256": "6b292eff02b731d1bc0d8a113b43dcd140f8e9245a7881d8510282b50d950220",
+      "gitBlobSha": "4e3ec60d7379f9e3adab5466a7f2fea73d1be3ab",
+      "bytes": 2023
+    },
+    "companion/natural-language.mjs": {
+      "sha256": "c91b27a2d71561f37a0161a2ef494d8d82601ab8ceb719570e3e44675e44ff95",
+      "gitBlobSha": "37e11edd910df5ecedb05dc24237aeff9b6cbd0c",
+      "bytes": 24895
+    },
+    "companion/player-questions.mjs": {
+      "sha256": "ce7cd20ef5912783119adb38689942b891ea3055f36abc59b642f963b79bcf22",
+      "gitBlobSha": "dc1fe1ee3c8fd2ba2371a17c524d1a4b8441cc84",
+      "bytes": 33807
+    },
+    "companion/renderer-catalogue.mjs": {
+      "sha256": "ba0487cd528417f197d819d2cb1d8a58634510bde622f2bb3c73f043afe4dc75",
+      "gitBlobSha": "d0b13410e38a18cb6df06d147cbd3df87154a539",
+      "bytes": 17911
+    },
+    "companion/tests/answer-links.test.mjs": {
+      "sha256": "58bbab2163da3374f7a874990332c4bfb8123be2625c28b9569518b88d69f1f1",
+      "gitBlobSha": "26bd5f169dbee1d6e08113ea46e70ba6401173ab",
+      "bytes": 4480
+    },
+    "companion/tests/appearance.test.mjs": {
+      "sha256": "9e0502fced3c56eaf822bc70574a4709c86058a48e6a46abd3f070b9a5b14f36",
+      "gitBlobSha": "1967bdda0bbd8bca65c0b8b4884d33f377ba569d",
+      "bytes": 5424
+    },
+    "companion/tests/clarification-search.test.mjs": {
+      "sha256": "59129a97b0984268d8d187edd5fa021f618213695021e8d2dc14b313a973bc3d",
+      "gitBlobSha": "a7f431eb8c57303e7c370b844dfc3de12824374a",
+      "bytes": 7326
+    },
+    "companion/tests/feedback.test.mjs": {
+      "sha256": "b073457a95e5a7c5ab6577afbf547cb91d9f956bbb7c275fd7de5529722b47a0",
+      "gitBlobSha": "a95b0d20db2acad15fcfefeb315bbbb6dbc2ebdf",
+      "bytes": 11827
+    },
+    "companion/tests/formatted-answers.test.mjs": {
+      "sha256": "1410fcdad5b67db03901587e093f4d7aa8a4ae28ab790afab64b3cad4b8d67be",
+      "gitBlobSha": "5d487f7e876bf1c50dc0308bf7e1bea2b2af2c74",
+      "bytes": 3724
+    },
+    "companion/tests/player-benchmark-cases.txt": {
+      "sha256": "bbba7495431675de972b9b6958f716246c2ffa3382cc204640ac5f9fcd0653dc",
+      "gitBlobSha": "e7e637d4febf3e32d6beb5d7884b0ee69111354f",
+      "bytes": 10730
+    },
+    "companion/tests/player-benchmark-guide.md": {
+      "sha256": "bd8af9544a37f26b8ff742ed6b99b42248c1a2ddccbff488e06cc705a4f24a5a",
+      "gitBlobSha": "57851965cfc664dc286bd21d9ea8bd25fce38184",
+      "bytes": 25828
+    },
+    "companion/tests/player-benchmark.mjs": {
+      "sha256": "3a4825d566e141e9c25c9df5ba62f4efcdec5521ae073d78b9ece5e3ce62fdcf",
+      "gitBlobSha": "d27947b0e97221bcc46f6de673c00031f93d3c60",
+      "bytes": 5848
+    },
+    "companion/tests/player-variant-benchmark.mjs": {
+      "sha256": "9f969477be102cbc51c95e8d7ec7381fdf67fb76bbba827f5a5eeaecb1c93110",
+      "gitBlobSha": "cc726d155b303935dc2d88d551704cb260853a0b",
+      "bytes": 3880
+    },
+    "companion/tests/player-variant-cases.txt": {
+      "sha256": "41fc11048da5528a36e516f31bffaacebdf6420a6bccd7b73745496eaf36de27",
+      "gitBlobSha": "9f6b99216f51334855dc376dc28b15549acb2fa5",
+      "bytes": 4457
+    },
+    "companion/tests/presentation-layout.test.mjs": {
+      "sha256": "e4411e980a16503798b39dc76598607437735d42433256b501521cfe5e81fd7f",
+      "gitBlobSha": "3a597ad7bdcadea069332a5e2728eac3a7b959df",
+      "bytes": 4001
+    },
+    "companion/tests/renderer-catalogue.test.mjs": {
+      "sha256": "2de6594c4146e25aabc280f4db0f7c3eabee7c2057ab5a5563062b34a0e25f43",
+      "gitBlobSha": "3b402b71efe57c441b2aa9596067003f96176cce",
+      "bytes": 10447
+    },
+    "companion/worker.mjs": {
+      "sha256": "6b3539deffd7f51617e9d5c56f24d27c017fd5a604fdfc265cbe65126a0389aa",
+      "gitBlobSha": "2ac6cba1d600ffcb96186be384c794193d29e41c",
+      "bytes": 19801
+    },
+    "companion/wrangler.example.toml": {
+      "sha256": "4face52e2b40730ff3dc5aed8ff1378221575ce6ceb99f412349ec69f8c504e7",
+      "gitBlobSha": "aabb51f7d89813872ed1f93736ca12a53cc75e58",
+      "bytes": 1706
+    },
+    "scripts/build-demo-index.py": {
+      "sha256": "8aeae222beb1eed41a05fea30b506bfb4a80c5d9331be7c26dd056e60eb505fb",
+      "gitBlobSha": "90bb20aeadaf8ef8a7b37737d48a4344ae61ebe3",
+      "bytes": 40339
+    }
+  }
+}

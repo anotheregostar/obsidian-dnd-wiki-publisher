@@ -9,13 +9,14 @@ const noRecord=s=>!s||/^(?:none recorded\.?|no matching entries recorded[^.]*\.?
 const sections=(d,re)=>d.sections.filter(s=>re.test(s.heading));
 const first=(d,re)=>sections(d,re)[0];
 const render=(d,re)=>d.renderers?.find(r=>re.test(r.heading));
-const extract=(doc,re)=>sections(doc,re).map(s=>s.text).filter(t=>!noRecord(t)).join(' ');
+const present=s=>s?.display||s?.text||'';
+const extract=(doc,re)=>sections(doc,re).map(present).filter(t=>!noRecord(t)).join('\n\n');
 const route=(intent,params={})=>({intent,...params});
 const clean=s=>s.replace(/^(?:the|a|an) /,'').trim();
 export function parsePlayerQuestion(q){
  let m;
  if(/^(?:what should we (?:do|focus on|work on) next|what do we (?:need|have) to do next|what s next(?: for (?:us|the party))?|whats next(?: for us)?|what are (?:our|the) next steps|what (?:is|are) (?:our|the) priorities|what should we do (?:tonight|this session|at the next session)|(?:give me |show me )?(?:a |the )?(?:quick |next session |pre session |session )?briefing(?: before (?:tonight s game|the next session|we play))?|(?:prep|prepare) me for (?:tonight s game|the next session|our next session)|catch me up)$/.test(q))return route('briefing');
- if(/^(?:(?:what|which) (?:are (?:our|the) )?(?:open|active|unfinished|outstanding|remaining) quests|show(?: me| us)? (?:our|the) active quests|show(?: me| us)? active quests|what quests (?:are still active|are still open|are we still working on|do we still have)|what missions (?:are left|remain|are active))$/.test(q))return route('quest-cards');
+ if(/^(?:(?:what|which) (?:are (?:our|the) )?(?:open|active|unfinished|outstanding|remaining) quests|show(?: me| us)? (?:our|the) active quests|show(?: me| us)? active quests|(?:what|which) quests (?:are still active|are still open|are we still working on|do we still have)|what missions (?:are left|remain|are active))$/.test(q))return route('quest-cards');
  if(/^(?:what|which) (?:leads|clues|loose ends|mysteries|unresolved threads|questions)(?: (?:haven t|have not) we investigated| (?:haven t|have not) we followed up(?: on)?| (?:are|remain) (?:open|unresolved|unanswered|outstanding)| do we still have| are left)?$|^(?:show|list)(?: me| us)? (?:our|the) (?:unresolved|open|outstanding) (?:leads|threads|mysteries)$|^what (?:still needs|needs) investigating$/.test(q))return route('handoff',{facet:'leads'});
  if(/^(?:who (?:were|are) we (?:supposed|meant|planning) to (?:meet|contact|talk to)(?: and where)?|who do we (?:need|have) to (?:meet|contact|talk to)(?: and where)?|where (?:were|are) we supposed to go|what (?:appointments|meetings|contacts) (?:are planned|are coming up|do we have)|where do we (?:need|have) to go next)$/.test(q))return route('handoff',{facet:'meetings'});
  if(/^(?:what (?:promises|commitments|obligations|agreements) (?:have we made|did we make|do we have|are outstanding|are still outstanding)|what have we (?:promised|agreed) to do|what did we (?:promise|agree) to do|what do we owe(?: anyone)?)$/.test(q))return route('handoff',{facet:'promises'});
@@ -31,7 +32,7 @@ export function parsePlayerQuestion(q){
  if(m)return route('last-contact',{name:clean(m[1])});
  m=/^(?:have (?:we|the party) (?:ever )?(?:been|gone|travelled|traveled|visited)(?: to)?|did (?:we|the party) (?:ever )?visit|when did (?:we|the party) (?:last |first )?visit|what (?:happened|did we do) (?:when|the last time) we (?:visited|went to)) (.+?)(?: before)?$/.exec(q);
  if(m)return route('visit',{name:clean(m[1])});
- m=/^(?:show(?: me| us)?|display|list|pull up|what (?:is|s|are)) (?:the |our )?(?:relationship graph|relationship map|connection graph|network) (?:of|for|around) (.+)$|^(?:show(?: me| us)?|display|pull up) (.+?) s (?:relationship graph|relationship map|connections)$/.exec(q);
+ m=/^(?:show(?: me| us)?|give(?: me| us)?|display|list|pull up|what (?:is|s|are)) (?:the |our )?(?:relationship graph|relationship map|connection graph|network) (?:of|for|around) (.+)$|^(?:show(?: me| us)?|display|pull up) (.+?) s (?:relationship graph|relationship map|connections)$/.exec(q);
  if(m)return route('graph',{name:clean(m[1]||m[2])});
  m=/^(?:show(?: me| us)?|send(?: me| us)?|give(?: me| us)?|display|pull up) (?:a |the )?(?:map or picture|picture or map|maps|map) (?:of|for) (.+)$|^(?:show(?: me| us)?|display) (.+?) s map$/.exec(q);
  if(m)return route('map',{name:clean(m[1]||m[2])});
@@ -39,8 +40,8 @@ export function parsePlayerQuestion(q){
  if(m){const name=clean(m[1]||m[5]),f=m[2]||m[4],when=m[3]||m[6],latest=/^(?:the )?(?:last|latest|most recent|previous) session$|^last time$/.test(when);
   if(latest||sessionDate(when))return f==='timeline'?route('profile-view',{name,facet:'timeline',date:latest?'latest':when}):route('journal',{name,date:latest?null:when});
  }
- m=/^(?:show(?: me| us)?|display|list|pull up|what (?:is|s|are)) (?:the )?(?:character |pc )?(timeline|journal entries|journals|latest journal entries|recent journal entries|latest journal|most recent journal|backstory) (?:of|for) (.+)$|^(?:show(?: me| us)?|display|list|pull up|what (?:is|s|are)) (.+?) s (timeline|journal entries|journals|latest journal entries|recent journal entries|latest journal|most recent journal|backstory)$/.exec(q);
- if(m){const f=m[1]||m[4];return route('profile-view',{name:clean(m[2]||m[3]),facet:f==='timeline'?'timeline':f==='backstory'?'backstory':'journals'});}
+ m=/^(?:show(?: me| us)?|give(?: me| us)?|display|list|pull up|what (?:is|s|are)) (?:the )?(?:character |pc )?(timeline|journal entries|journals|latest journal entries|recent journal entries|latest journal|most recent journal|recent journal|backstory) (?:of|for) (.+)$|^(?:show(?: me| us)?|give(?: me| us)?|display|list|pull up|what (?:is|s|are)) (.+?) s (timeline|journal entries|journals|latest journal entries|recent journal entries|latest journal|most recent journal|recent journal|backstory)$/.exec(q);
+ if(m){const f=m[1]||m[4];return route('profile-view',{name:clean(m[2]||m[3]),facet:f==='timeline'?'timeline':f==='backstory'?'backstory':/^(?:latest|most recent|recent) journal$/.test(f)?'latest-journal':'journals'});}
  m=/^(?:what do we know about|what are|show(?: me)?) (.+?) s (?:powers|abilities|properties)$/.exec(q);
  if(m)return route('section',{name:clean(m[1]),kinds:['item'],section:'abilities'});
  m=/^(?:who was|who is) (?:the )?(?:guy|man|woman|person|npc|character) (?:we (?:met|saw|encountered|spoke to|talked to) )?(?:in|at|near) (.+)$/.exec(q);
@@ -88,8 +89,15 @@ function card(title,description,records,refs){return result(description,refs,'lo
 const row=(title,fields,links=[])=>({title,fields:fields.filter(f=>f.value),links});
 function handoffRows(d,facet){
  const h=first(d,/^5\. Session Handoff$/i),mysteries=render(d,/Session Handoff \/ Unresolved Threads/i);
- const rows=[];
- if(h&&!noRecord(h.text)){
+ const rows=[],native=render(d,/^5\. Session Handoff$/i);
+ const open=/^(?:open|pending|unresolved|active)$/i;
+ const applies=text=>facet==='meetings'?/\b(?:meet|contact|speak|talk|visit|follow up|delivery|deliver|go to|journey|return)\b/i.test(text):facet==='promises'?/\b(?:promise|agree|arrang|deliver|return|bring|follow up|owed|commit|obligation)\w*/i.test(text):true;
+ for(const r of native?.records||[]){
+  const status=val(r,'Status'),summary=val(r,'Summary')||r.title;
+  if(!open.test(status)||!applies(summary))continue;
+  rows.push({record:row('Recorded next step',[field('Summary',summary),field('Status',status),field('Related thread',val(r,'Related thread'))],r.links||[]),source:ref(d,native)});
+ }
+ if(!native&&h&&!noRecord(h.text)){
   // Exact published numbered handoff entries. Only explicit open/pending
   // status qualifies; historical absence is never treated as resolution.
   for(const part of h.text.split(/\b\d{2}\s+Recorded entry\s+Summary:\s*/).slice(1)){
@@ -103,8 +111,10 @@ function handoffRows(d,facet){
   }
  }
  if(facet==='leads'||facet==='briefing')for(const r of mysteries?.records||[]){
-  if(!/^(?:open|pending|unresolved|active)$/i.test(val(r,'Status')))continue;
-  rows.push({record:r,source:ref(d,mysteries)});
+  const status=val(r,'Status')||(/^Open(?=[A-Z])/.test(r.title)?'open':'');
+  if(!open.test(status))continue;
+  const question=val(r,'Question')||val(r,'The question');
+  if(question)rows.push({record:row(r.title.replace(/^Open(?=[A-Z])/,'').trim(),[field('Status',status),field('Question',question)],r.links||[]),source:ref(d,mysteries)});
  }
  return rows;
 }
@@ -113,14 +123,14 @@ async function planning(e,c,facet,brief=false){
  const d=await e.fullDocument(ds[0]),rs=handoffRows(d,brief?'briefing':facet);
  if(brief){
   const last=render(d,/Session Highlights/i)||render(d,/Key Events/i);
-  if(last?.records.length)rs.unshift({record:row('Where we left off',[field('Latest recorded highlights',last.records.slice(0,4).map(x=>x.title).join('; ')),field('Session',d.date)]),source:ref(d,last)});
+  if(last?.records.length)rs.unshift({record:row('Where we left off',[field('Latest recorded highlights',last.records.slice(0,4) .map(x=>'• '+x.title).join('\n')),field('Session',d.date)]),source:ref(d,last)});
  }
  const qs=quests(e,c,true);const includeQuests=brief||facet==='leads'||facet==='meetings'||facet==='promises';
  if(includeQuests){
   const selected=await Promise.all(qs.slice(0,8).map(q=>e.fullDocument(q)));
   for(const q of selected){
    const section=first(q,/^Objectives & Progress \/ Next steps$/i)||first(q,/Unresolved Questions & Objectives/i);
-   const raw=section?.text||q.fields.Objective||'';
+   const raw=present(section)||q.displayFields?.Objective||q.fields.Objective||'';
    if(noRecord(raw))continue;
    if(facet==='meetings'&&!/\b(?:contact|meet|speak|talk|question|visit|deliver|go to)\w*\b/i.test(raw))continue;
    if(facet==='promises'&&!/\b(?:promise|agree|deliver|return|bring|owed|commit|obligation)\w*\b/i.test(raw))continue;
@@ -167,8 +177,14 @@ function holders(e,c){
  if(!ds.length)return result('No published item notes.',[],'not-found');
  return card('Recorded item holders · '+c,'Recorded holder, item type and status across '+ds.length+' item notes. Not every item is classified as magical; missing holder is unknown. This is not a verified live inventory.',ds.slice(0,15).map(d=>row(d.title,[field('Stored holder',d.fields['Stored holder']||'Not recorded'),field('Item type',d.fields['Item type']||'Not recorded'),field('Status',d.status||'Not recorded')])).map((x,i)=>({...x,source:ref(ds[i])})),ds.slice(0,15).map(d=>ref(d)));
 }
-async function acquired(e,c){
- const d=sessions(e,c)[0];if(!d)return result('No published session.',[],'not-found');
+async function acquired(e,c,date){
+ let ds=sessions(e,c);
+ if(date){
+  const parsed=sessionDate(date);if(!parsed)return result('Use a valid session date.',[],'invalid');
+  ds=ds.filter(d=>parsed.date?d.date===parsed.date:d.date.slice(5)===parsed.monthDay);
+  if(ds.length>1)return result('Which year did you mean?\n'+ds.map((d,i)=>(i+1)+'. '+d.date).join('\n'),ds.map(d=>ref(d)),'ambiguous',{pending:{slot:'date',route:{intent:'acquired'},choices:ds.map(d=>d.id)}});
+ }
+ const d=ds[0];if(!d)return result('No published session matches that date.',[],'not-found');
  const doc=await e.fullDocument(d),r=render(doc,/Items and Loot/i);
  if(!r)return result('No published item/loot renderer for '+doc.date+'.',[ref(doc)],'not-found');
  const rs=r.records.filter(x=>/^(?:acquired|received|obtained|found|collected|gained|picked up)$/i.test(val(x,'Action')));
@@ -193,10 +209,10 @@ async function catchup(e,c,date,compare=false){
  const limited=selected.slice(0,5).reverse(),docs=await Promise.all(limited.map(d=>e.fullDocument(d))),records=[],refs=[];
  for(const d of docs){
   const ev=render(d,/Key Events/i)||render(d,/Session Highlights/i),q=render(d,/Quest Updates/i),loot=render(d,/Items and Loot/i),h=first(d,/^5\. Session Handoff$/i);
-  const events=ev?.records?.slice(0,4).map(x=>x.title).join('; ')||'No key-event renderer recorded';
-  const changes=q?.records?.map(x=>x.title+' – '+val(x,'Status')+': '+short(val(x,'Update'),90)).join('; ')||'No explicit quest update recorded';
-  const items=loot?.records?.map(x=>x.title+' ('+val(x,'Action')+')').join('; ')||'No item updates recorded';
-  records.push({...row(d.date,[field('Key events',events),field('Quest changes',changes),field('Loot updates',items),...(h?[field('Handoff',h.text)]:[])]),source:ref(d,ev)});
+  const events=ev?.records?.slice(0,4) .map(x=>'• '+x.title).join('\n')||'No key-event renderer recorded';
+  const changes=q?.records?.map(x=>'• '+x.title+' – '+val(x,'Status')+': '+short(val(x,'Update'),90)).join('\n')||'No explicit quest update recorded';
+  const items=loot?.records?.map(x=>'• '+x.title+' ('+val(x,'Action')+')').join('\n')||'No item updates recorded';
+  records.push({...row(d.date,[field('Key events',events),field('Quest changes',changes),field('Loot updates',items),...(h?[field('Handoff',present(h))]:[])]),source:ref(d,ev)});
   refs.push(ref(d,ev),...(q?[ref(d,q)]:[]),...(loot?[ref(d,loot)]:[]));
  }
  const label=compare?'Last two sessions — recorded changes':'Catch-up — '+selected.length+' published session'+(selected.length===1?'':'s');
@@ -205,20 +221,20 @@ async function catchup(e,c,date,compare=false){
 async function visit(e,d){
  const doc=await e.fullDocument(d),ss=sections(doc,/^(?:Events & Interactions|Events and interactions|Additional authored location notes \/ Encounters & Events)/i);
  if(!ss.length)return result('No explicit published encounter is recorded for '+doc.title+'. That does not establish the party has never visited.',[ref(doc)],'not-found');
- return result(doc.title+' — recorded location encounters (these may include mentions or unobserved activity; not proof every party member visited).\n'+short(ss.map(s=>s.text).join('\n'),1320),ss.slice(0,3).map(s=>ref(doc,s)));
+ return result(doc.title+' — recorded location encounters (these may include mentions or unobserved activity; not proof every party member visited).\n'+short(ss.map(present).join('\n\n'),1320),ss.slice(0,3).map(s=>ref(doc,s)));
 }
 async function contact(e,d){
  const doc=await e.fullDocument(d),ss=sections(doc,/^Timeline summary/i).filter(s=>s.date).sort((a,b)=>b.date.localeCompare(a.date));
  if(!ss.length)return result('No dated published character timeline entry for '+doc.title+'.',[ref(doc)],'not-found');
  const last=ss[0].date,latest=ss.filter(s=>s.date===last);
- return result(doc.title+' — most recent dated recorded character activity ('+last+'). This is timeline evidence, not proof of a direct conversation.\n'+short(latest.map(s=>s.text).join('\n'),1400),latest.slice(0,3).map(s=>ref(doc,s)));
+ return result(doc.title+' — most recent dated recorded character activity ('+last+'). This is timeline evidence, not proof of a direct conversation.\n'+short(latest.map(present).join('\n\n'),1400),latest.slice(0,3).map(s=>ref(doc,s)));
 }
 async function profile(e,d,facet,date){
- if(facet==='journals'){
-  const names=e.names.get(d.id),js=[...e.docs.values()].filter(j=>j.campaign===d.campaign&&j.kind==='playersummary'&&names.includes(normalize(j.title.split(/ Summary - /i)[0]))&&j.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+ if(facet==='journals'||facet==='latest-journal'){
+  const names=e.names.get(d.id),js=[...e.docs.values()].filter(j=>j.campaign===d.campaign&&j.kind==='playersummary'&&names.includes(normalize(j.title.split(/ Summary - /i)[0]))&&j.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,facet==='latest-journal'?1:5);
   if(!js.length)return result('No published player journals found for '+d.title+'.',[ref(d)],'not-found');
-  const docs=await Promise.all(js.map(j=>e.fullDocument(j))),records=docs.map(j=>row(j.date,[field('Journal',extract(j,/Player Journal Entry/i)||extract(j,/Memorable Moments$/i)||'See journal')]));
-  return card(d.title+' · latest journals','Latest '+docs.length+' published player journal entries, newest first.',records,docs.map(j=>ref(j,first(j,/Player Journal Entry/i))));
+  const docs=await Promise.all(js.map(j=>e.fullDocument(j))),records=docs.map(j=>row(j.date,[field('Journal',sections(j,/Player Journal Entry/i).map(s=>s.display||s.text).join('\n\n')||extract(j,/Memorable Moments$/i)||'See journal')]));
+  return card(d.title+' · latest journal'+(docs.length===1?'':'s'),'Latest '+docs.length+' published player journal '+(docs.length===1?'entry.':'entries, newest first.'),records,docs.map(j=>ref(j,first(j,/Player Journal Entry/i))));
  }
  const doc=await e.fullDocument(d),ss=sections(doc,facet==='timeline'?/^Timeline Summary/i:/^(?:Character profile|Character overview|Backstory|Character Backstory)(?: \/|$)/i);
  const timeline=facet==='timeline'?render(doc,/^Timeline Summary$/i):null;
@@ -239,7 +255,7 @@ async function profile(e,d,facet,date){
   return card(doc.title+' · timeline',doc.title+' — '+records.length+' recorded character timeline scenes in the published timeline renderer'+(known?' for '+known:', newest first')+'. See linked wiki for all scenes.',records,[ref(doc,timeline)]);
  }
  if(!ss.length)return result('No published '+facet+' view for '+doc.title+'.',[ref(doc)],'not-found');
- return result(doc.title+' — published '+facet+' (excerpt; open the linked wiki for the full renderer).\n'+short(ss.map(s=>s.text).join('\n'),1450),ss.slice(0,3).map(s=>ref(doc,s)));
+ return result(doc.title+' — published '+facet+' (excerpt; open the linked wiki for the full renderer).\n'+short(ss.map(present).join('\n\n'),1450),ss.slice(0,3).map(s=>ref(doc,s)));
 }
 async function graph(e,d){
  const doc=await e.fullDocument(d),s=first(doc,/^(?:Relationships|Recorded directional relationships|Faction Relationships)/i),edges=e.index.relationships.filter(r=>r.from===d.id||r.to===d.id);
@@ -259,11 +275,8 @@ async function map(e,d){
  return {...a,text:'No artwork is explicitly labeled a map for '+d.title+'. Here is the published location artwork; it may be an illustration, not a map.'};
 }
 async function identify(e,c,clue){
- const evidence=await e.evidence(clue,c,['npc','player']);
- const hits=(evidence.evidence||[]).filter(x=>e.docs.get(x.ref.id)?.campaign===c);
- const choices=unique(hits.map(x=>x.ref.id)).slice(0,5);
- if(!choices.length)return result('I could not identify that person reliably. Where did we meet them, or what name, faction or event do you remember?',[],'ambiguous',{pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices:[]}});
- return result('I found related published character notes, but this does not prove their identity. Which one did you mean?\n'+choices.map((id,i)=>(i+1)+'. '+e.docs.get(id).title).join('\n')+'\n'+short(hits.slice(0,3).map(x=>x.title+': '+x.text).join('\n'),950)+'\nReply with a name, number or another clue.',choices.map(id=>ref(e.docs.get(id))),'ambiguous',{pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices}});
+ const proposed=await e.clarifySubject(clue,c,{intent:'describe',kinds:['npc','player']});
+ return proposed||result('I could not identify that person reliably. Where did we meet them, or what name, faction or event do you remember?',[],'ambiguous',{pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices:[]}});
 }
 export function executePlayerQuestion(e,r,c){
  const d=e.docs.get(r.name);
@@ -275,7 +288,7 @@ export function executePlayerQuestion(e,r,c){
   case 'quest-cards':return questCards(e,c);
   case 'reward-review':return rewardReview(e,c);
   case 'item-holders':return holders(e,c);
-  case 'acquired':return acquired(e,c);
+  case 'acquired':return acquired(e,c,r.date);
   case 'catchup':return catchup(e,c,r.date);
   case 'session-clarify':{
    const ds=sessions(e,c).slice(0,6);if(!ds.length)return result('No published sessions.',[],'not-found');

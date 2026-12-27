@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#22232A"><title>Obelisk Companion · Test Chat</title><link rel="stylesheet" href="style.css"><link rel="icon" id="brand-favicon" type="image/png" href="branding/archive/monolith/favicon.png">
+</head>
+<body>
+<header class="mast"><div class="brand"><img id="brand-mark" class="mark" src="branding/archive/monolith/app.png" alt="" aria-hidden="true"><div><strong>OBELISK <span>COMPANION</span></strong><small>PRIVATE TEST CHAT</small></div></div><span class="safe"><i></i> AI off</span></header>
+<main>
+<section class="context"><div><span class="eyebrow">Campaign</span><div class="campaigns" role="group" aria-label="Choose campaign"><button id="waterdeep" aria-pressed="true">Waterdeep</button><button id="candlekeep" aria-pressed="false">Candlekeep</button></div></div><button class="text-button" id="reset" aria-label="Clear conversation">Clear chat</button><div class="meta" id="release">Loading campaign records…</div></section>
+<details class="appearance" id="appearance"><summary>Appearance <span>Icon & colour palette</span></summary><div class="appearance-controls">
+<label for="appearance-icon">Icon<select id="appearance-icon"></select></label>
+<label for="appearance-palette">Colour palette<select id="appearance-palette"></select></label>
+<div class="appearance-preview"><div class="swatches" id="appearance-swatches" role="img"></div><button type="button" id="appearance-reset" class="text-button">Reset appearance</button></div>
+<p class="appearance-hint">Only Companion changes. Your icon and palette are saved independently on this device.</p><p class="appearance-status" id="appearance-status" role="status"></p></div></details>
+<details class="question-library" id="question-library"><summary>Player question library <span id="question-count">100 test cases</span></summary><div class="library-controls"><label for="question-category">Category</label><select id="question-category"></select></div><div class="library-list" id="library-list" aria-label="Player test questions"></div><p class="library-note">Tap any question to ask it. Select a campaign above to see its questions.</p></details>
+<section class="hero" id="welcome"><div class="eyebrow">READ-ONLY CAMPAIGN ASSISTANT</div><h1>What do you want to remember?</h1><p>Ask about people, quests, items, encounters, past sessions and more. Try a misspelling or a follow-up. This is the real deterministic Companion engine, not a chatbot mockup.</p><div class="examples" id="examples" aria-label="Example questions"></div><details class="about"><summary>How this test works</summary><p>Based on the published November 2026 wiki snapshot. No AI calls, Discord account, server-side question log, or campaign edits. The chat and question context remain in this browser tab. You can copy a test log to share feedback if you choose. This tests answers and cards, not actual Discord delivery.</p></details></section>
+<section id="thread" class="thread" aria-live="polite" aria-label="Conversation"></section>
+</main>
+<footer class="composer">
+<div class="command-row"><label for="command">Command</label><select id="command"><option value="ask">/ask · natural language</option><option value="who">/who</option><option value="quest">/quest</option><option value="recap">/recap</option><option value="relationships">/relationships</option><option value="search">/search</option><option value="view">/view</option><option value="status">/ob-status</option></select><button id="export" class="text-button" disabled>Copy test log</button></div>
+<form id="form"><div class="input-row"><textarea id="question" rows="1" maxlength="400" aria-label="Your question" placeholder="Ask about the campaign…" required></textarea><button id="send" type="submit" aria-label="Send question">Send</button></div><div id="extra-row" hidden><input id="extra" maxlength="400" aria-label="Additional command option"></div></form>
+<div class="footnote"><span id="mode-note">Natural language, follow-ups, and citations.</span><span id="status" role="status">Preparing…</span></div>
+</footer>
+<script type="module" src="app.js"></script>
+</body></html>

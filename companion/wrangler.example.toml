@@ -2,12 +2,17 @@ name = "obelisk-companion"
 main = "worker.mjs"
 compatibility_date = "2026-12-25"
 [vars]
+COMPANION_BRAND_ICON = "archive"
+COMPANION_BRAND_PALETTE = "monolith"
 AI_ENABLED = "false"
 AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 AI_FREE_PLAN_CONFIRMED = "false"
 QUESTION_LOG_ENABLED = "false"
 QUESTION_LOG_NOTICE_ACKNOWLEDGED = "false"
 QUESTION_LOG_RETENTION_DAYS = "30"
+COMPANION_FEEDBACK_ENABLED = "false"
+COMPANION_FEEDBACK_NOTICE_ACKNOWLEDGED = "false"
+COMPANION_FEEDBACK_RETENTION_DAYS = "30"
 # DISCORD_APPLICATION_ID = "your application id"
 # DISCORD_PUBLIC_KEY = "your public interaction-verification key"
 # COMPANION_CHANNELS = '{"guild-id":{"channel-id":"Waterdeep"}}'
@@ -28,3 +33,11 @@ QUESTION_LOG_RETENTION_DAYS = "30"
 # binding = "QUESTION_LOG"
 # database_name = "companion-private-questions"
 # database_id = "your-private-database-id"
+
+# Optional private explicit answer-feedback database, not the question log.
+# Apply feedback.sql, publish the player notice, and enable the cron before
+# changing COMPANION_FEEDBACK_ENABLED and COMPANION_FEEDBACK_NOTICE_ACKNOWLEDGED.
+# [[d1_databases]]
+# binding = "FEEDBACK_DB"
+# database_name = "companion-private-feedback"
+# database_id = "your-private-feedback-database-id"

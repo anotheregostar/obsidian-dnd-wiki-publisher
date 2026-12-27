@@ -4,12 +4,12 @@ import {normalize,result,ref,words,hasPhrase} from './engine.mjs';
 const PRONOUN=/^(?:it|him|her|he|she|they|them|that|that thing|that person|that item|that npc|that quest|that location|this thing|this person|this item|this npc|this quest|this location|the same one|the same item)$/;
 const CLEAR=/^(?:clear (?:my )?(?:context|conversation|memory)|forget (?:that|my context|our conversation)|reset(?: context| conversation)?)$/;
 const YES=/^(?:yes|yeah|yep|correct|that one|thats right|that s right)$/;
-const NO=/^(?:no|nope|neither|none of those)$/;
+const NO=/^(?:no|nope|neither|none of those|something else|someone else|other|another one|none)$/;
 const LAST=/\b(?:then|that session|that day)\b/;
-const SUPPORTED=new Set(['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','topic-clarify','render-view']);
+const SUPPORTED=new Set(['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','acquired','topic-clarify','render-view']);
 const ids=(engine,campaign,x)=>[...new Set((Array.isArray(x)?x:[]).filter(id=>engine.docs.get(id)?.campaign===campaign))].slice(0,6);
 function clarify(engine,choices,text='Which subject did you mean?'){
-  return result(text+'\n'+choices.map((id,i)=>(i+1)+'. '+engine.docs.get(id).title).join('\n'),choices.map(id=>ref(engine.docs.get(id))),'ambiguous');
+  return result(text+'\n'+choices.map((id,i)=>(i+1)+'. '+engine.docs.get(id).title).join('\n')+'\nReply with the number, name, or another clue.',choices.map(id=>ref(engine.docs.get(id))),'ambiguous',{choices});
 }
 function choiceIndex(text,choices,engine){
   if(YES.test(text))return choices.length===1?0:-1;
@@ -17,9 +17,12 @@ function choiceIndex(text,choices,engine){
   if(numeric)return +numeric[1]-1;
   const ordinal=['first','second','third','fourth','fifth','sixth'].findIndex(x=>new RegExp('^(?:the )?'+x+'(?: one)?$').test(text));
   if(ordinal>=0)return ordinal;
+  const fragment=text.replace(/^(?:the|a|an) /,'');
+  const canonical=choices.map((id,i)=>normalize(engine.docs.get(id).title)===fragment?i:-1).filter(i=>i>=0);
+  if(canonical.length===1)return canonical[0];
   const matches=choices.map((id,i)=>{
     const d=engine.docs.get(id);
-    return [d.title,...d.aliases,...(engine.curatedAliases.get(id)||[])].some(n=>normalize(n)===text)?i:-1;
+    return [d.title,...d.aliases,...(engine.curatedAliases.get(id)||[])].some(n=>[text,fragment].includes(normalize(n)))||hasPhrase(normalize(d.title),fragment)&&fragment.length>=4?i:-1;
   }).filter(i=>i>=0);
   return matches.length===1?matches[0]:-1;
 }
@@ -42,14 +45,60 @@ function nextState(engine,campaign,answer){
   }
   if(answer.pending){
     const p=answer.pending,choices=ids(engine,campaign,p.choices),route=sanitizeRoute(engine,p.route,campaign);
-    if(route&&['name','target','date','topic'].includes(p.slot)&& (choices.length||p.slot==='name'||p.slot==='topic'))return {subjects:[],route:null,pending:{slot:p.slot,route,choices}};
+    if(route&&['name','target','date','topic'].includes(p.slot)&& (choices.length||p.slot==='name'||p.slot==='target'||p.slot==='topic'))return {subjects:[],route:null,pending:{slot:p.slot,route,choices}};
   }
   const subjects=ids(engine,campaign,answer.subjects);
   const route=sanitizeRoute(engine,answer.followUp,campaign);
   return subjects.length?{subjects,route,pending:null}:null;
 }
 function finish(engine,campaign,answer,meta={}){return {answer,state:nextState(engine,campaign,answer),...meta}}
+// All presentation surfaces receive the same paragraph-preserving values.
+// Split exceptionally long *single* prose lines at real sentence boundaries,
+// without changing the wording, existing bullets or source paragraph breaks.
+const sentenceSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('en',{granularity:'sentence'}):null;
+export function readableText(value){
+ if(typeof value!=='string'||!sentenceSegmenter)return value;
+ return value.replace(/\r\n?/g,'\n').split('\n').map(line=>{
+  if(line.length<320||/^\s*(?:•|[-*] |[☐☑☒✓✔]|\d+\.)/.test(line))return line;
+  const sentences=[...sentenceSegmenter.segment(line)].map(x=>x.segment.trim()).filter(Boolean);
+  if(sentences.length<3)return line;
+  const paragraphs=[];let curr='';
+  for(const sentence of sentences){
+   if(curr&&curr.length+sentence.length>275){paragraphs.push(curr);curr='';}
+   curr+=(curr?' ':'')+sentence;
+  }
+  if(curr)paragraphs.push(curr);
+  return paragraphs.join('\n\n');
+ }).join('\n');
+}
+function formatVisibleAnswer(a){
+ if(!a)return;
+ a.text=readableText(a.text);
+ // Avoid modifying renderer page values after their explicit pagination plan;
+ // all other profile/renderer fields get the same readable layout.
+ if(a.profile){a.profile.summary=readableText(a.profile.summary);for(const f of a.profile.fields||[])f.value=readableText(f.value);}
+ if(!a.page)for(const r of a.cards?.records||[])for(const f of r.fields||[])f.value=readableText(f.value);
+}
 export async function answerConversation(engine,command,options,previous=null){
+  // Choices work as text in every client, and as nonce-bound buttons in
+  // Discord. Old/shared buttons cannot resolve a different player's turn.
+  if(options.choiceButton){
+    const p=previous?.pending,b=options.choiceButton,c=engine.scope(options.campaign);
+    if(!p||!c||p.nonce!==b.nonce||!['name','target','date'].includes(p.slot)||!/^([a-f0-9]{32})$/.test(p.nonce||'')||!Number.isInteger(b.index)||b.index<0||b.index>6||b.index!==6&&b.index>=p.choices.length||p.choices.some(id=>engine.docs.get(id)?.campaign!==c))
+      return {answer:result('This clarification expired or belongs to another player. Ask the question again.',[],'invalid'),state:previous,control:true};
+    command='ask';options={...options,question:b.index===6?'something else':String(b.index+1)};
+  }
+  const out=await converse(engine,command,options,previous);
+  formatVisibleAnswer(out.answer);
+  const p=out.state?.pending,c=engine.scope(options.campaign);
+  if(p&&c&&['name','target','date'].includes(p.slot)&&p.choices?.length){
+    p.nonce=crypto.randomUUID().replace(/-/g,'');
+    out.answer.choices=p.choices;
+    out.answer.clarification={nonce:p.nonce,campaign:c,slot:p.slot};
+  }
+  return out;
+}
+async function converse(engine,command,options,previous=null){
   const campaign=engine.scope(options.campaign),question=String(options.question||options.name||'').trim();
   if(!campaign)return finish(engine,campaign,await engine.answer(command,options));
   const text=normalize(question),known=ids(engine,campaign,previous?.subjects);
@@ -83,8 +132,11 @@ export async function answerConversation(engine,command,options,previous=null){
   // Pending state contains no utterance text, just permitted ids and operation fields.
   if(command==='ask'&&previous?.pending){
     const pending=previous.pending,choices=ids(engine,campaign,pending.choices),route=sanitizeRoute(engine,pending.route,campaign);
-    if(route&&(choices.length||pending.slot==='name'||pending.slot==='topic')){
-      if(NO.test(text))return {answer:result('No problem. Ask again with the name you meant.',[],'not-found'),state:null,continuation:true,declined:true};
+    if(route&&(choices.length||pending.slot==='name'||pending.slot==='target'||pending.slot==='topic')){
+      if(NO.test(text)){
+        if(['name','target'].includes(pending.slot))return {answer:result('What else do you remember? Give me a different name, description, location, or other clue. I’ll keep your original question in mind.',[],'ambiguous'),state:{subjects:[],route:null,pending:{slot:pending.slot,route,choices:[]}},continuation:true};
+        return {answer:result('No problem. Ask again with the name you meant.',[],'not-found'),state:null,continuation:true,declined:true};
+      }
       const choice=choiceIndex(text,choices,engine);
       const incoming=engine.naturalRoute(question,campaign);
       if(incoming.error)return finish(engine,campaign,incoming.error);
@@ -110,26 +162,21 @@ export async function answerConversation(engine,command,options,previous=null){
           return finish(engine,campaign,answer,{continuation:true});
         }
       }
-      if(pending.slot==='name'&&!incoming.route&&!isChoiceText(text)&&text&&choice<0){
-        if(choices.length){
-          const named=engine.naturalChoose(text,campaign,engine.routeKinds(route,'name'));
-          if(named.error||!['canonical','alias','fuzzy'].includes(named.match)){
-            const clue=normalize(text.replace(/^(?:the )?(?:one|guy|man|woman|person) (?:with|wearing|who had|who was wearing|who said|who told us) /,''));
-            const tokens=words(clue);
-            if(tokens.length>=2){
-              const docs=await Promise.all(choices.map(id=>engine.fullDocument(engine.docs.get(id))));
-              const matching=docs.filter(d=>d.sections.some(s=>hasPhrase(normalize(s.text),clue)));
-              if(matching.length===1){
-                const d=matching[0];
-                return {answer:result('Did you mean '+d.title+'? Their published note contains that description. Reply “yes” to confirm.',[ref(d)],'suggestion'),state:{subjects:[],route:null,pending:{slot:'name',route,choices:[d.id]}},continuation:true};
-              }
-            }
-            return {answer:clarify(engine,choices,'I couldn’t uniquely match that clue. Which recorded person or note did you mean? Reply with a number or name.'),state:{subjects:[],route:null,pending:{slot:'name',route,choices}},continuation:true};
-          }
+      if(['name','target'].includes(pending.slot)&&!incoming.route&&!isChoiceText(text)&&text&&choice<0){
+        const slot=pending.slot;
+        const named=engine.naturalChoose(text.replace(/^(?:the|a|an) /,''),campaign,engine.routeKinds(route,slot));
+        // An exact new name is a legitimate answer even when not offered.
+        if(!named.error&&['canonical','alias','fuzzy'].includes(named.match)){
+          route[slot]=named.d.id;
+          return finish(engine,campaign,await engine.resolveNatural(route,campaign,question),{continuation:true});
         }
-        route.name=text;
-        const answer=await engine.resolveNatural(route,campaign,question);
-        return finish(engine,campaign,answer,{continuation:true});
+        if(named.error?.choices?.length){
+          return {answer:named.error,state:{subjects:[],route:null,pending:{slot,route,choices:named.error.choices}},continuation:true};
+        }
+        const clue=text.replace(/^(?:it was|it s|i mean|i meant) /,'').replace(/^(?:the )?(?:one|guy|man|woman|person|item|thing) (?:with|wearing|who had|who was wearing|who said|who told us|that|which) /,'').replace(/^(?:the |a |an )/,'').replace(/^(?:one|thing|item|guy|person) /,'').replace(/ (?:one|thing|item|guy|person)$/,'').trim();
+        const proposed=await engine.clarifySubject(clue,campaign,route,slot,choices);
+        if(proposed)return finish(engine,campaign,proposed,{continuation:true});
+        return {answer:choices.length?clarify(engine,choices,'I couldn’t match that clue reliably. Which record did you mean?'):result('I couldn’t find a convincing match for that clue. Can you give me a different name or description?',[],'ambiguous'),state:{subjects:[],route:null,pending:{slot,route,choices}},continuation:true};
       }
       if(choice>=0&&choice<choices.length){
         const selected=choices[choice];route[pending.slot]=pending.slot==='date'?engine.docs.get(selected).date:selected;

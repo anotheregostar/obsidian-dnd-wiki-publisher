@@ -1,0 +1,40 @@
+# Scope|question|kind|source note titles separated by ;|visible fact fragments separated by ;
+Waterdeep|Who has the dagger?|lookup|Davil Starsong's Dagger|Pip Bellycobble
+Candlekeep|Who has the shield?|ambiguous|Black Dragon Scale Shield;Brass Dragon Scale Shield|Black Dragon Scale Shield;Brass Dragon Scale Shield
+Candlekeep|Which shield does Carric have?|lookup|Brass Dragon Scale Shield|Brass Dragon Scale Shield;Carric
+Waterdeep|Where is the ward?|ambiguous|Castle Ward;Dock Ward;Sea Ward|Castle Ward;Dock Ward;Sea Ward
+Waterdeep|Where is the theatre?|lookup|Seven Masks Theatre|Waterdeep
+Waterdeep|Who is the captain?|ambiguous|Captain Lorith Farn;Jarlaxle|Captain Lorith Farn;Jarlaxle
+Waterdeep|What is the status of the manor quest?|lookup|Free Lif from the Trollskull Manor Disturbance|Active
+Waterdeep|What is the current holder of the necklace?|lookup|Yalah's Necklace|Tinkler Rebecca Dawn
+Candlekeep|Who has the dragon scale shield?|ambiguous|Black Dragon Scale Shield;Brass Dragon Scale Shield|Black Dragon Scale Shield;Brass Dragon Scale Shield
+Candlekeep|What can the sword do?|ambiguous|Thorn of Last Muster;Weapon of Warning (Longsword)|Thorn of Last Muster;Weapon of Warning
+Waterdeep|What level has Cote reached?|lookup|Cote|5
+Waterdeep|What class does Pip play?|lookup|Pip Bellycobble|Rogue
+Waterdeep|What is Saman’s ancestry?|lookup|Saman Mirza|Tiefling
+Waterdeep|Who belongs to our group?|lookup|Cote;Pip Bellycobble;Saman Mirza;Tinkler Rebecca Dawn|Cote;Pip;Saman;Tinkler
+Waterdeep|What faction does Thorvin work for?|lookup|Thorvin Twinbeard|Harpers;Xanathar Guild
+Waterdeep|Do we know where the Bag of Holding was found?|lookup|Bag of Holding|Old Tower in the Dock Ward
+Waterdeep|Who ended up with the Dragonstaff?|lookup|Dragonstaff of Ahghairon|Barok Clanghammer
+Waterdeep|What are the powers of the Stone of Golorr?|lookup|Stone of Golorr|Reads the memories;Legend Lore
+Waterdeep|Is the Dragonstaff quest finished?|lookup|Find the Dragonstaff of Ahghairon|Completed
+Waterdeep|Who assigned Collect the Caches?|lookup|Collect the Caches|Thorvin Twinbeard
+Waterdeep|What are our outstanding objectives for Investigate the Icewind Dale Curse?|lookup|Investigate the Icewind Dale Curse|Make contact with the Harpers;Lift the curse
+Waterdeep|What’s left on our quest list?|lookup|Collect the Caches;Free Lif from the Trollskull Manor Disturbance;Investigate the Icewind Dale Curse;Stop the Arcane Brotherhood Expedition|Collect the Caches;Free Lif;Icewind Dale Curse;Arcane Brotherhood Expedition
+Waterdeep|What district is Trollskull Manor in?|lookup|Trollskull Manor;Trollskull Alley|Trollskull Alley;North Ward;Waterdeep
+Waterdeep|What’s the location of Neverember’s Vault?|lookup|Neverember's Vault;Calian's Converted Windmill|Dock Ward
+Waterdeep|Can you tell me which factions are in the Dock Ward?|lookup|Dock Ward|Zhentarim;Xanathar Guild;Order of the Gauntlet
+Waterdeep|Who runs the Sea Maidens’ Fair?|lookup|Sea Maidens' Fair|Captain Zardoz Zord
+Waterdeep|Which places does the Sea Maidens’ Fair control?|lookup|Sea Maidens' Fair|Eyecatcher;Scarlet Marpenoth
+Waterdeep|When was the Meeting at the Seven Masks Theatre?|lookup|Meeting at the Seven Masks Theatre|2025-07-13
+Waterdeep|Give me a recap of our latest session.|lookup|Waterdeep 2026-11-21 Session Summary|Grimble
+Waterdeep|What were our major events last session?|lookup|Waterdeep 2026-11-21 Session Summary|The barrier closes around the party;The Feast of the Open Door
+Waterdeep|Can I see Pip’s recent journal?|lookup|Pip Summary - Waterdeep 2026-11-21|badger;2026-11-21
+Candlekeep|Who did we leave the Ring of Protection with?|lookup|Ring of Protection|Carric;recorded
+Candlekeep|What’s the Wand of Polymorph owner?|lookup|Wand of Polymorph (Damaged)|Traveller
+Candlekeep|What does the Ring of Protection grant?|lookup|Ring of Protection|+1 to AC;+1 to saving throws
+Candlekeep|Are we finished with Investigate the Cursed Tomes?|lookup|Investigate the Cursed Tomes|Completed
+Candlekeep|What was the date of the Coast Way Ambush and Book Theft?|lookup|Coast Way Ambush and Book Theft|2026-07-10
+Candlekeep|Give me the most recent journal for Old Tsu.|lookup|Old Tsu Summary - Candlekeep 2026-08-07|flowers;2026-08-07
+Candlekeep|What loot did we receive on 25 July 2026?|lookup|Candlekeep 2026-07-25 Session Summary|Helm of Comprehend Languages
+Candlekeep|Is Ratman allied with the Fey Dragon Wyrmling?|lookup|Ratman;Fey Dragon Wyrmling|Allied;Rider

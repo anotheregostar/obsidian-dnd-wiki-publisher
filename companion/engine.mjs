@@ -9,11 +9,23 @@ export const normalize=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}
 const MORPH={paid:'pay',payment:'pay',payments:'pay',paying:'pay',pays:'pay',met:'meet',meeting:'meet',meets:'meet',encountered:'encounter',encounters:'encounter',discovered:'discover',discoveries:'discover',discovery:'discover',investigated:'investigate',investigation:'investigate',secrets:'secret',clues:'clue',holders:'holder'};
 export const words=s=>normalize(s).split(' ').filter(x=>x.length>1&&!STOP.has(x)).map(x=>Object.hasOwn(MORPH,x)?MORPH[x]:x);
 const unique=x=>[...new Set(x)];
+// Generic item categories use recorded type and title terms. Compound sword
+// names resolve as category candidates, never as a guessed exact item.
+const itemCategory=q=>({shields:'shield',swords:'sword',rings:'ring',wands:'wand',staves:'staff',books:'book',daggers:'dagger',weapons:'weapon',boot:'boots'}[q]||q);
+const itemTypeMatches=(d,query)=>{
+ const category=itemCategory(normalize(query));
+ if(!['shield','sword','ring','wand','staff','boots','book','dagger','weapon'].includes(category))return false;
+ const type=normalize(d.fields?.['Item type']),title=normalize(d.title);
+ if(category==='sword')return [type,title].some(x=>/\b(?:sword|longsword|shortsword|greatsword|broadsword|claymore)\b/.test(x));
+ return hasPhrase(type,category)||hasPhrase(title,category);
+};
 const partyKey=s=>normalize(s).replace(/^the /,'');
 const mapResult=(value,fn)=>value&&typeof value.then==='function'?value.then(fn):fn(value);
 const isUnknown=v=>!String(v??'').trim()||/^\[?(?:unknown|unavailable|not recorded|not specified|n\/a)\]?$/i.test(String(v).trim());
 const shorten=(s,n=900)=>{s=String(s||'').trim();if(s.length<=n)return s;const i=s.lastIndexOf(' ',n-1);return s.slice(0,i>n*.65?i:n-1)+'…'};
 const sentence=s=>shorten(s,800);
+const present=s=>s?.display||s?.text||'';
+const fieldDisplay=(d,k,v)=>d?.displayFields?.[k]||v;
 function focusExcerpt(text,query,max=350){
   if(text.length<=max)return text;
   const tokens=unique(words(query)),parts=text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[text];
@@ -28,7 +40,7 @@ function focusExcerpt(text,query,max=350){
 export function result(text,refs=[],kind='lookup',extra={}){return {text,refs,kind,...extra}}
 export function ref(d,s){return {id:d.id,title:d.title,campaign:d.campaign,anchor:s?.anchor??null,heading:s?.heading??null}}
 export function hasPhrase(hay,needle){return (' '+hay+' ').includes(' '+needle+' ')}
-function formatField(d,labels){return labels.flatMap(k=>Object.entries(d.fields).filter(([l])=>normalize(l)===normalize(k)).map(([l,v])=>l+': '+shorten(v,300))).join('\n')}
+function formatField(d,labels){return labels.flatMap(k=>Object.entries(d.fields).filter(([l])=>normalize(l)===normalize(k)).map(([l,v])=>l+': '+shorten(fieldDisplay(d,l,v),300))).join('\n')}
 function latest(list){return list.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]}
 function dateOption(value){const s=String(value||'').trim();return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s?s:null}
 export class CompanionEngine {
@@ -76,16 +88,20 @@ export class CompanionEngine {
         else if(hasPhrase(n,q))value=50+q.length/100;
         if(value>score){score=value;match=kind;}
       }
-      if(this.curatedAliases.get(d.id)?.has(q)&&score<100){score=100;match='alias';}
+      for(const n of this.curatedAliases.get(d.id)||[]){
+        if(n===q&&score<100){score=100;match='alias';}
+        else if(hasPhrase(n,q)&&score<50){score=50+q.length/100;match='partial';}
+      }
+      if(d.kind==='item'&&itemTypeMatches(d,q)&&score<50){score=50+q.length/100;match='partial';}
       if(score)out.push({d,score,match});
     }
     return out.sort((a,b)=>b.score-a.score||a.d.title.localeCompare(b.d.title));
   }
   clarification(candidates,query,suggestion=false){
     const shown=candidates.slice(0,6);
-    const msg=suggestion&&shown.length===1?'Did you mean '+shown[0].d.title+'? Reply “yes” to confirm.':
-      'Which one did you mean?\n'+shown.map((x,i)=>(i+1)+'. '+x.d.title+' ('+KIND_LABEL[x.d.kind]+', '+x.d.campaign+')').join('\n')+'\nReply with the number or name.';
-    return {error:result(msg,shown.map(x=>ref(x.d)),suggestion?'suggestion':'ambiguous',{choices:shown.map(x=>x.d.id)})};
+    const msg=suggestion&&shown.length===1?'Did you mean '+shown[0].d.title+'?'+(shown[0].reason?' '+shorten(shown[0].reason,180):'')+' Reply “yes” to confirm, or give another clue.':
+      'Which one did you mean? I found these published notes:\n'+shown.map((x,i)=>(i+1)+'. '+x.d.title+' ('+KIND_LABEL[x.d.kind]+', '+x.d.campaign+')'+(x.reason?' — '+shorten(x.reason,140):'')).join('\n')+'\nReply with the number, name, or “something else”.';
+    return {error:result(msg,shown.map(x=>ref(x.d,x.s)),suggestion?'suggestion':'ambiguous',{choices:shown.map(x=>x.d.id)})};
   }
   choose(query,campaign,kinds,{strict=false}={}){
     if(typeof query==='string'&&/^n-[a-f0-9]{24}$/.test(query)){
@@ -94,9 +110,23 @@ export class CompanionEngine {
     }
     const q=normalize(query),ms=this.matches(query,campaign,kinds).filter(x=>!strict||x.score>=100||x.score<70);
     if(ms.length){
-      const best=ms[0].score,candidates=ms.filter(x=>Math.floor(x.score)===Math.floor(best));
-      if(candidates.length>1)return this.clarification(candidates,query);
-      return {d:ms[0].d,match:ms[0].match,input:q};
+      const best=ms[0].score;
+      // A shorthand is not an exclusive identity. If it is also a complete
+      // word/phrase in other eligible published titles, ask rather than let
+      // a curated alias hide those alternatives. A unique full title wins.
+      const exact=ms.filter(x=>x.match==='canonical');
+      const exactKinds=new Set(ms.filter(x=>x.score>=100).map(x=>x.d.kind));
+      const competing=ms.filter(x=>x.score>=100||exactKinds.has(x.d.kind)&&([this.normalizedTitles.get(x.d.id),...this.names.get(x.d.id),...(this.curatedAliases.get(x.d.id)||[])].some(n=>hasPhrase(n,q))||x.d.kind==='item'&&itemTypeMatches(x.d,q)));
+      let candidates=strict&&exact.length===1?exact:
+        strict&&best>=100&&competing.length>1?competing:ms.filter(x=>Math.floor(x.score)===Math.floor(best));
+      if(strict&&kinds?.length===1&&kinds[0]==='location'&&/^(?:ward|district|theatre|theater|city|tavern|inn|manor|alley|village|town|cave)$/.test(q)){
+        const named=candidates.filter(x=>this.normalizedTitles.get(x.d.id).endsWith(' '+q)||this.normalizedTitles.get(x.d.id)===q);
+        const direct=named.filter(x=>!new RegExp('\\b(?:in|of|beneath|near)\\b.* '+q+'$').test(this.normalizedTitles.get(x.d.id)));
+        if(direct.length)candidates=direct;
+      }
+      if(candidates.length>1)return this.clarification(candidates.map(x=>({...x,reason:x.d.summary||''})),query);
+      if(strict&&exact.length===1)return {d:exact[0].d,match:'canonical',input:q};
+      return {d:candidates[0].d,match:candidates[0].match,input:q};
     }
     const fuzzy=fuzzyCandidates(q,this.docs.values(),this.fuzzyNames,campaign,kinds);
     if(fuzzy.length){
@@ -108,8 +138,12 @@ export class CompanionEngine {
   }
   describe(d){
     const info=d.sections.find(s=>s.heading==='Infobox')||d.sections[0];
-    const fields=formatField(d,d.kind==='quest'?['Objective','Quest giver','Location','Reward']:d.kind==='player'?['Race','Class','Subclass','Level','Role']:d.kind==='item'?['Item type','Rarity','Attunement','Stored holder','Owner','Holder','Last known location']:['Race','Class','Titles','Affiliations','Location']);
-    return result([d.title+' · '+KIND_LABEL[d.kind],d.status?'Recorded status: '+d.status:'',d.summary?sentence(d.summary):sentence(info?.text||''),fields].filter(Boolean).join('\n'),[ref(d,info)]);
+    const labels=d.kind==='quest'?['Objective','Quest giver','Location','Reward']:d.kind==='player'?['Race','Class','Subclass','Level','Role']:d.kind==='item'?['Item type','Rarity','Attunement','Stored holder','Owner','Holder','Last known location']:['Race','Class','Titles','Affiliations','Location'];
+    const fields=formatField(d,labels),source=ref(d,info),overview=d.summary?sentence(d.summary):sentence(present(info));
+    const profile={ref:source,title:d.title,kind:d.kind,label:KIND_LABEL[d.kind],status:d.status||'',summary:overview,
+      fields:labels.flatMap(k=>Object.entries(d.fields).filter(([l,v])=>normalize(l)===normalize(k)&&String(v||'').trim()).map(([l,v])=>({label:l,value:shorten(fieldDisplay(d,l,v),300)}))),
+      image:(d.images||[]).find(x=>/^assets\/[a-f0-9]{64}\.(?:png|webp)$/.test(x.asset))||null};
+    return result([d.title+' · '+KIND_LABEL[d.kind],d.status?'Recorded status: '+d.status:'',overview,fields].filter(Boolean).join('\n'),[source], 'lookup',{profile});
   }
   search(query,campaign,kinds=null){
     const tokens=unique(words(query));if(!tokens.length)return [];
@@ -150,12 +184,22 @@ export class CompanionEngine {
     if(!docs.length)return result('No published quests with recorded status '+status+'.',[],'not-found');
     return result(campaign+' · '+status+' quests:\n'+docs.slice(0,10).map(d=>'• '+d.title+(d.fields.Objective?' — '+shorten(d.fields.Objective,100):'')).join('\n')+(docs.length>10?'\nSee the wiki for remaining quests.':''),docs.slice(0,10).map(d=>ref(d)));
   }
-  itemHolder(query,campaign){
+  itemHolder(query,campaign,where=false){
     const a=this.choose(query,campaign,['item']);if(a.error)return a.error;
-    const d=a.d,section=d.sections.find(s=>/current state/i.test(s.heading));
-    const holder=d.fields['Stored holder']||d.fields['Holder']||d.fields['Owner'];
-    if(!holder&&!section)return result('No holder is recorded for '+d.title+'.',[ref(d)],'not-found');
-    return result(d.title+'\n'+(holder?'Recorded item-note holder: '+holder+'\n':'')+(section?shorten(section.text,1000):'This is the recorded item-note value, not proof of a dated custody transition.'),[ref(d,section)]);
+    return mapResult(this.fullDocument(a.d),d=>{
+      const section=d.sections.find(s=>/current state/i.test(s.heading)),fields=d.fields||{};
+      const find=labels=>Object.entries(fields).find(([key,value])=>labels.includes(normalize(key))&&!isUnknown(value));
+      const holder=find(['stored holder','current holder','holder','owner']),location=find(['last known location','location']);
+      const direct=where?location||holder:holder;
+      if(!direct)return result('No explicit '+(where?'location or holder':'holder')+' is recorded for '+d.title+'.',[ref(d,section)],'not-found');
+      const lines=[d.title];
+      if(where&&location)lines.push('Recorded last known location: '+fieldDisplay(d,location[0],location[1]));
+      if(holder)lines.push('Recorded item-note holder: '+fieldDisplay(d,holder[0],holder[1]));
+      if(!where&&location&&normalize(location[1])!==normalize(holder?.[1]))lines.push('Last known location: '+fieldDisplay(d,location[0],location[1]));
+      if(where&&!location)lines.push('No separate physical location is recorded.');
+      lines.push('This is the recorded item state, not proof of a dated custody transfer.');
+      return result(lines.join('\n\n'),[ref(d,section)]);
+    });
   }
   recap(campaign,date){
     if(!campaign)return result('Choose Waterdeep or Candlekeep for the session recap.',[],'ambiguous');
@@ -163,7 +207,7 @@ export class CompanionEngine {
     if(date){const iso=dateOption(date);if(!iso)return result('Use a real session date (YYYY-MM-DD).',[],'invalid');docs=docs.filter(d=>d.date===iso);}
     const d=latest(docs);if(!d)return result('No published session summary matches that date.',[],'not-found');
     const secs=d.sections.filter(s=>/prose summary|session highlights/i.test(s.heading));const selected=secs.length?secs:[d.sections[0]];
-    return result(d.title+'\n'+shorten(selected.slice(0,2).map(s=>s.text).join('\n'),1350),selected.slice(0,2).map(s=>ref(d,s)));
+    return result(d.title+'\n'+shorten(selected.slice(0,2).map(present).join('\n\n'),1350),selected.slice(0,2).map(s=>ref(d,s)));
   }
   relationships(source,target,campaign){
     const a=this.choose(source,campaign,['npc','player','faction']);if(a.error)return a.error;
@@ -177,11 +221,61 @@ export class CompanionEngine {
     const a=this.choose(query,campaign,['npc','player']);if(a.error)return a.error;
     const found=latest(a.d.sections.filter(s=>s.date&&/timeline/i.test(s.heading)));
     if(!found)return result('No dated timeline entry is documented for '+a.d.title+'.',[ref(a.d)],'not-found');
-    return result('Most recent dated timeline entry for '+a.d.title+': '+found.date+'\n'+sentence(found.text),[ref(a.d,found)]);
+    return result('Most recent dated timeline entry for '+a.d.title+': '+found.date+'\n'+sentence(present(found)),[ref(a.d,found)]);
   }
   fullDocument(d){return d;}
   naturalChoose(name,campaign,kinds){
     return this.choose(name,campaign,kinds,{strict:true});
+  }
+  async subjectPossibilities(clue,campaign,kinds,preferred=[]){
+    // Search only the permitted release. Neither title overlap nor a note
+    // mentioning a clue asserts that the note is the answer.
+    if(!campaign)return [];
+    const q=normalize(clue),tokens=unique(words(clue)).filter(t=>t.length>=3);
+    if(!tokens.length||q.length>180)return [];
+    const eligible=d=>d?.campaign===campaign&&(!kinds||kinds.includes(d.kind))&&!['sessionsummary','longsummary','playersummary','campaignhub','partydashboard'].includes(d.kind);
+    const candidates=new Map();
+    const add=(d,score,reason,s)=>{if(!eligible(d))return;const prior=candidates.get(d.id);if(!prior||prior.score<score)candidates.set(d.id,{d,score,reason,s});};
+    for(const d of this.docs.values()){
+      if(!eligible(d))continue;
+      const names=[...this.names.get(d.id),...(this.curatedAliases.get(d.id)||[])];
+      if(names.some(n=>hasPhrase(n,q)||tokens.length>1&&tokens.every(w=>words(n).includes(w))))add(d,100,d.summary||'Published title or alias matches.');
+      else if(d.kind==='item'&&itemTypeMatches(d,q))add(d,95,'Recorded item type: '+(d.fields?.['Item type']||d.title));
+      else if(tokens.length>=2||tokens.length===1&&tokens[0].length>=4){
+        const summary=normalize(d.summary||'');
+        if(hasPhrase(summary,q)||tokens.length>=2&&tokens.every(t=>words(summary).includes(t)))add(d,70,d.summary);
+      }
+    }
+    // Refine previous options with a new descriptive clue, using their
+    // actual visible note bodies rather than retaining user question text.
+    const prior=await Promise.all(preferred.slice(0,6).map(id=>this.docs.get(id)).filter(eligible).map(d=>this.fullDocument(d)));
+    for(const d of prior){
+      for(const s of d.sections||[]){
+        const body=normalize(s.text),bodyTerms=new Set(words(s.text));
+        if(hasPhrase(body,q)||tokens.length>=2&&tokens.every(t=>bodyTerms.has(t)))add(d,90,focusExcerpt(present(s),clue,160),s);
+      }
+    }
+    // A descriptive reply normally narrows the existing choice list.
+    // Only expand outside it when none of those records match the clue;
+    // explicitly naming another record is handled separately.
+    const narrowed=[...candidates.values()].filter(x=>preferred.includes(x.d.id));
+    if(narrowed.length)return narrowed.sort((a,b)=>b.score-a.score||a.d.title.localeCompare(b.d.title)).slice(0,6);
+    // The segmented Worker has the same revision-checked evidence search as
+    // the browser; it retrieves bounded posting buckets and candidate notes.
+    if(candidates.size<6&&tokens.length>=2){
+      const evidence=await this.evidence(clue,campaign,kinds);
+      for(const h of evidence.evidence||[]){
+        const d=this.docs.get(h.ref.id),body=normalize(h.text),terms=new Set(words(h.text));
+        if(hasPhrase(body,q)||tokens.every(t=>terms.has(t)))add(d,60,focusExcerpt(h.text,clue,160),{anchor:h.ref.anchor,heading:h.ref.heading});
+      }
+    }
+    return [...candidates.values()].sort((a,b)=>b.score-a.score||a.d.title.localeCompare(b.d.title)).slice(0,6);
+  }
+  async clarifySubject(clue,campaign,route,slot='name',preferred=[]){
+    const choices=await this.subjectPossibilities(clue,campaign,this.routeKinds(route,slot),preferred);
+    if(!choices.length)return null;
+    const answer=this.clarification(choices,clue,choices.length===1).error;
+    return {...answer,pending:{slot,route:this.contextRoute(route),choices:answer.choices}};
   }
   fieldAnswer(name,field,campaign,kinds){
     let a=this.naturalChoose(name,campaign,kinds);
@@ -203,12 +297,15 @@ export class CompanionEngine {
   fieldForDocument(d,field){
     const get=doc=>{
       let labels=[field];
-      if(field==='location'&&doc.kind==='location')labels=['within','location'];
-      if(field==='location'&&doc.kind==='item')labels=['last known location','location'];
+      if(field==='location'&&doc.kind==='location')return this.whereAnswer(doc.id,doc.campaign);
+      if(field==='location'&&doc.kind==='item')return this.itemHolder(doc.id,doc.campaign,true);
       if(field==='discovered in')labels=['discovered in','found in'];
+      if(field==='within')labels=['contained in','within','parent location'];
+      if(field==='attunement status')labels=['attunement status','attunement'];
       const match=Object.entries(doc.fields||{}).find(([key])=>labels.includes(normalize(key)));
       if(!match||isUnknown(match[1]))return result(doc.title+' — '+field+': not documented in the published note.',[ref(doc)],'not-found');
-      return result(doc.title+' — '+match[0]+': '+shorten(match[1],900)+
+      const display=shorten(fieldDisplay(doc,match[0],match[1]),900);
+      return result(doc.title+' — '+match[0]+':'+(display.includes('\n')?'\n':' ')+display+
         (field==='stored holder'?' (recorded item-note value; not necessarily a verified custody transfer)':'')+
         (field==='reward'?' (recorded offer; not necessarily received)':''),[ref(doc)]);
     };
@@ -225,7 +322,7 @@ export class CompanionEngine {
     const selectors={
       received:/^Quest Rewards \/ Received$/i,promised:/^Quest Rewards \/ Promised$/i,
       objectives:/^Objectives & Progress(?: \/ Objective checklist)?$/i,
-      abilities:/^Abilities and Properties(?: \/|$)/i,
+      abilities:/^(?:Abilities and Properties|Overview \/ Item Abilities|Item Abilities)(?: \/|$)/i,
       participants:/^NPC\/PC Involvement$/i,
       'event-summary':/^Event Summary$/i,'location-activity':/^Events & Interactions|Encounters & Events/i,'item-activity':/^Current State|Significant Activity/i,'faction-overview':/^Current Overview$/i,
       history:/^(?:History & Lore|Historical|Backstory|Character Backstory|Current overview)(?: \/|$)/i
@@ -237,7 +334,7 @@ export class CompanionEngine {
       const selected=ss.slice(0,2);
       const label=section==='objectives'?'Recorded objectives and progress (includes completed steps)':section==='participants'?'Recorded NPC/PC involvement (roles as recorded)':section==='history'?'Recorded history/background':section==='faction-overview'?'Recorded faction overview (leadership as described, not inferred)':section==='location-activity'?'Recorded location events and interactions':section==='item-activity'?'Recorded item state and activity (not an inferred outcome)':section==='received'?'Recorded rewards received':section==='promised'?'Recorded rewards promised':section==='abilities'?'Recorded abilities and properties':'Recorded event summary';
       const prior=section==='objectives'&&d.status?'Recorded status: '+d.status+'\n':'';
-      return result(d.title+' — '+label+'\n'+prior+shorten(selected.map(s=>s.text).join('\n'),1250)+(ss.length>selected.length?'\nMore details in the wiki.':''),selected.map(s=>ref(d,s)));
+      return result(d.title+' — '+label+'\n'+prior+shorten(selected.map(present).join('\n\n'),1250)+(ss.length>selected.length?'\nMore details in the wiki.':''),selected.map(s=>ref(d,s)));
     });
   }
   sessionAnswer(campaign,date,facet){
@@ -279,7 +376,7 @@ export class CompanionEngine {
       if(facet==='loose-ends')sections.sort((a,b)=>Number(/Unresolved Threads/i.test(b.heading))-Number(/Unresolved Threads/i.test(a.heading)));
       if(!sections.length)return result('No published '+facet+' section was recorded for '+doc.date+'.',[ref(doc)],'not-found');
       const selected=sections.slice(0,3);
-      return result(doc.title+' — recorded '+facet+'\n'+shorten(selected.map(s=>s.heading.replace(/:$/,'')+': '+s.text).join('\n'),1350),selected.map(s=>ref(doc,s)));
+      return result(doc.title+' — recorded '+facet+'\n'+shorten(selected.map(s=>s.heading.replace(/:$/,'')+':\n'+present(s)).join('\n\n'),1350),selected.map(s=>ref(doc,s)));
     });
   }
   entityList(campaign,kind,status){
@@ -309,7 +406,7 @@ export class CompanionEngine {
     const docs=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='sessionsummary'&&d.date).sort((a,b)=>a.date.localeCompare(b.date));
     return docs.length?result('Earliest published '+campaign+' session: '+docs[0].date,[ref(docs[0])]):result('No dated published session summary was found.',[],'not-found');
   }
-  inventoryAnswer(name,campaign){
+  inventoryAnswer(name,campaign,filter=null){
     if(!campaign)return result('Choose a campaign for the recorded inventory.',[],'ambiguous');
     const pcs=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='player');
     const parties=unique(pcs.map(d=>d.fields.Party).filter(v=>!isUnknown(v)));
@@ -323,7 +420,7 @@ export class CompanionEngine {
       }
     }
     const names=holder?[holder]:[...parties,...pcs.map(d=>d.title),'The Party'];
-    const entries=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='item').filter(d=>{
+    const entries=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='item'&&(!filter||itemTypeMatches(d,filter))).filter(d=>{
       const stored=d.fields['Stored holder']??'';
       return (!holder&&/\bin party(?: s)? possession\b/.test(normalize(d.status)))||names.some(n=>hasPhrase(normalize(stored),normalize(n)));
     });
@@ -360,7 +457,7 @@ export class CompanionEngine {
       const rank=s=>/Memorable Moments$/i.test(s.heading)?0:/What Changed for Me|character moments/i.test(s.heading)?1:2;
       const ss=ranked.length?ranked.sort((a,b)=>rank(a)-rank(b)).slice(0,3):d.sections.slice(0,3);
       const label=facet==='quotes'?'recorded journal quotes':facet==='next'?'recorded next steps from the latest journal':'recorded player journal (not a complete list of actions)';
-      return result(d.title+' — '+label+'\n'+shorten(ss.map(s=>s.heading.replace(/:$/,'')+': '+s.text).join('\n'),1300),ss.map(s=>ref(d,s)));
+      return result(d.title+' — '+label+'\n'+shorten(ss.map(s=>s.heading.replace(/:$/,'')+':\n'+present(s)).join('\n\n'),1300),ss.map(s=>ref(d,s)));
     });
   }
   encounterAnswer(name,campaign,first=false){
@@ -369,7 +466,7 @@ export class CompanionEngine {
       const dated=d.sections.filter(s=>s.date&&/timeline/i.test(s.heading)).sort((x,y)=>x.date.localeCompare(y.date));
       const s=first?dated[0]:dated.at(-1);
       if(!s)return result('No dated timeline entry is documented for '+d.title+'.',[ref(d)],'not-found');
-      return result((first?'Earliest':'Most recent')+' dated timeline entry for '+d.title+': '+s.date+'\n'+sentence(s.text),[ref(d,s)]);
+      return result((first?'Earliest':'Most recent')+' dated timeline entry for '+d.title+': '+s.date+'\n\n'+sentence(present(s)),[ref(d,s)]);
     };
     // First occurrence intentionally loads all dated headings. Latest can use
     // the compact verified catalog entry, not a mention in an unrelated note.
@@ -386,11 +483,31 @@ export class CompanionEngine {
   whereAnswer(name,campaign){
     const a=this.naturalChoose(name,campaign,['location','item','npc','player','event']);
     if(a.error)return a.error;
-    if(a.d.kind==='item')return this.itemHolder(a.d.id,campaign);
-    return mapResult(this.fullDocument(a.d),d=>{
-      const label=d.kind==='location'?'Within':'Location',value=d.fields[label];
-      if(!value||isUnknown(value))return result('No explicit '+(d.kind==='location'?'parent location':'current location')+' is documented for '+d.title+'.',[ref(d)],'not-found');
-      return result(d.title+' — recorded '+label.toLowerCase()+': '+shorten(value,850),[ref(d)]);
+    if(a.d.kind==='item')return this.itemHolder(a.d.id,campaign,true);
+    return mapResult(this.fullDocument(a.d),async d=>{
+      const field=(doc,labels)=>Object.entries(doc.fields||{}).find(([k,v])=>labels.includes(normalize(k))&&!isUnknown(v));
+      if(d.kind!=='location'){
+        const match=field(d,['location','current location','last known location','located in']);
+        if(!match)return result('No explicit current location is documented for '+d.title+'.',[ref(d)],'not-found');
+        return result(d.title+'\n\nRecorded '+match[0].toLowerCase()+': '+shorten(fieldDisplay(d,match[0],match[1]),850),[ref(d)]);
+      }
+      // Follow only explicitly recorded parent-location fields; exact unique
+      // same-campaign target only. Never infer a ward or city from a name.
+      const labels=['contained in','within','parent location','location','located in'];
+      const chain=[],refs=[ref(d)],seen=new Set([d.id]);let current=d,firstParent=null;
+      for(let step=0;step<4;step++){
+        const parent=field(current,labels);if(!parent)break;
+        const value=String(parent[1]).trim();
+        const exact=[...this.docs.values()].filter(x=>x.campaign===d.campaign&&x.kind==='location'&&this.names.get(x.id)?.includes(normalize(value)));
+        if(exact.length===1&&seen.has(exact[0].id))break;
+        chain.push(value);if(exact.length!==1)break;
+        current=field(exact[0],labels)?exact[0]:await this.fullDocument(exact[0]);seen.add(current.id);refs.push(ref(current));if(!firstParent)firstParent=current;
+      }
+      if(!chain.length)return result('No explicit parent location is documented for '+d.title+'.',[ref(d)],'not-found');
+      const lines=[d.title,'Recorded location: '+chain.join(' → ')];
+      if(firstParent?.summary)lines.push(firstParent.title+': '+sentence(firstParent.summary));
+      else if(d.summary)lines.push(sentence(d.summary));
+      return result(lines.join('\n\n'),refs);
     });
   }
   relationshipNatural(name,target,campaign,filter){
@@ -427,7 +544,7 @@ export class CompanionEngine {
     if(route.intent==='holder')return ['item'];
     if(route.intent==='images')return ['npc','player','location','item','event','quest','faction','chapter'];
     if(route.intent==='location-people')return ['location'];
-    if(route.intent==='where')return ['location','item','npc','player','event'];
+    if(route.intent==='where')return route.kinds||['location','item','npc','player','event'];
     if(route.intent==='describe')return route.kinds||['npc','player','faction','quest','item','location','event','chapter'];
     if(route.intent==='journal')return ['player'];
     if(route.intent==='relationships')return ['npc','player','faction'];
@@ -444,7 +561,7 @@ export class CompanionEngine {
     }
     if(Array.isArray(route.kinds))safe.kinds=route.kinds.filter(k=>Object.hasOwn(KIND_LABEL,k));
     for(const slot of ['name','target'])if(/^n-[a-f0-9]{24}$/.test(route[slot]||'')&&this.docs.has(route[slot]))safe[slot]=route[slot];
-    if(typeof route.date==='string'&&dateOption(route.date))safe.date=route.date;
+    if(typeof route.date==='string'&&route.date.length<=32&&(sessionDate(route.date)||route.date==='latest'))safe.date=route.date;
     return safe;
   }
   resolveNatural(route,campaign,q=''){
@@ -488,7 +605,9 @@ export class CompanionEngine {
           }
           return {...a.error,pending:{slot,route:this.contextRoute(bound),choices:a.error.choices}};
         }
-        if(a.error.kind==='not-found'&&route.intent==='describe'&&!route.explicit)return this.evidence(q||bound.name,campaign);
+        if(a.error.kind==='not-found'&&route.intent==='describe'&&!route.explicit){
+          return this.clarifySubject(bound[slot],campaign,bound,slot).then(r=>r||this.evidence(q||bound.name,campaign));
+        }
         if(a.error.kind==='not-found'&&route.intent==='section'&&route.section==='event-summary'){
           const loc=this.naturalChoose(bound.name,campaign,['location']);
           if(!loc.error)return this.resolveNatural({...route,name:loc.d.id,kinds:['location'],section:'location-activity'},campaign,q);
@@ -499,7 +618,7 @@ export class CompanionEngine {
           return this.evidence(q||bound.name,campaign);
         }
         if(a.error.kind==='not-found'&&slot==='name'&&route.intent!=='describe'&&!route.target){
-          return {...a.error,text:a.error.text+' Which '+(this.routeKinds(route,slot)?.join(' or ')||'note')+' did you mean? Reply with its name or another clue.',pending:{slot:'name',route:this.contextRoute(bound),choices:[]}};
+          return this.clarifySubject(bound[slot],campaign,bound,slot).then(r=>r||{...a.error,text:a.error.text+' Which '+(this.routeKinds(route,slot)?.join(' or ')||'note')+' did you mean? Reply with its name or another clue.',pending:{slot:'name',route:this.contextRoute(bound),choices:[]}});
         }
         return a.error;
       }
@@ -525,7 +644,7 @@ export class CompanionEngine {
       case 'status':return this.statusAnswer(route.name,campaign,route.kinds);
       case 'quest-list':return this.questList(campaign,route.status);
       case 'kind-list':return this.entityList(campaign,route.kind,route.status);
-      case 'inventory':return this.inventoryAnswer(route.name,campaign);
+      case 'inventory':return this.inventoryAnswer(route.name,campaign,route.filter);
       case 'members':return this.memberAnswer(route.name,campaign);
       case 'journal':return this.journalAnswer(route.name,campaign,route.date,route.facet);
       case 'section':return this.sectionAnswer(route.name,campaign,route.kinds,route.section);
@@ -536,7 +655,7 @@ export class CompanionEngine {
         return mapResult(this.fullDocument(this.docs.get(route.name)),d=>{
           const body=normalize(d.sections.filter(s=>/Events & Interactions|Encounters & Events/i.test(s.heading)).map(s=>s.text).join(' '));
           const choices=[...this.docs.values()].filter(x=>x.campaign===campaign&&x.kind==='npc'&&[...this.names.get(x.id),...(this.curatedAliases.get(x.id)||[])].some(n=>n.length>=5&&hasPhrase(body,n))).slice(0,6);
-          return {...a,text:'I cannot tell which person you mean from that description alone. Here are the recorded encounters at that location.\n'+a.text+(choices.length?'\nPeople mentioned (not necessarily present):\n'+choices.map((x,i)=>(i+1)+'. '+x.title).join('\n')+'\nWhich person did you mean?':'\nCan you tell me their name or another detail?'),pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices:choices.map(x=>x.id)}};
+          return {...a,kind:'ambiguous',choices:choices.map(x=>x.id),text:'I cannot tell which person you mean from that description alone. Here are the recorded encounters at that location.\n'+a.text+(choices.length?'\nPeople mentioned (not necessarily present):\n'+choices.map((x,i)=>(i+1)+'. '+x.title).join('\n')+'\nWhich person did you mean?':'\nCan you tell me their name or another detail?'),pending:{slot:'name',route:{intent:'describe',kinds:['npc','player']},choices:choices.map(x=>x.id)}};
         });
       });
       case 'images':return this.imageAnswer(route.name,campaign);
@@ -548,7 +667,7 @@ export class CompanionEngine {
         const a=this.naturalChoose(route.name,campaign,route.kinds||['npc','player','faction','quest','item','location','event','chapter']);
         if(a.error?.kind==='not-found')return this.evidence(q,campaign);
         if(a.error)return a.error;
-        return ['location','event','chapter'].includes(a.d.kind)?mapResult(this.fullDocument(a.d),d=>this.describe(d)):this.describe(a.d);
+        return mapResult(this.fullDocument(a.d),d=>this.describe(d));
       }
       default:return this.evidence(q,campaign);
     }
@@ -575,8 +694,8 @@ export class CompanionEngine {
 export function formatEvidence(hits,query){
     if(!hits.length)return result('I couldn’t locate a relevant answer in the published campaign records.',[],'not-found');
     const refs=hits.slice(0,3).map(x=>ref(x.d,x.s));
-    const text='Relevant published records (not a confirmed answer):\n'+hits.slice(0,3).map(x=>'• '+x.d.title+' — '+x.s.heading+': '+focusExcerpt(x.s.text,query,350)).join('\n');
-    return result(text,refs,'evidence',{evidence:hits.map((x,i)=>({id:'E'+(i+1),title:x.d.title,campaign:x.d.campaign,heading:x.s.heading,date:x.s.date,text:focusExcerpt(x.s.text,query,1100),ref:ref(x.d,x.s)}))});
+    const text='Relevant published records (not a confirmed answer):\n'+hits.slice(0,3).map(x=>'• '+x.d.title+' — '+x.s.heading+':\n'+focusExcerpt(x.s.display||x.s.text,query,350)).join('\n\n');
+    return result(text,refs,'evidence',{evidence:hits.map((x,i)=>({id:'E'+(i+1),title:x.d.title,campaign:x.d.campaign,heading:x.s.heading,date:x.s.date,text:focusExcerpt(x.s.display||x.s.text,query,1100),ref:ref(x.d,x.s)}))});
 }
 export function bucketFor(word){
   let h=2166136261;for(let i=0;i<word.length;i++)h=Math.imul(h^word.charCodeAt(i),16777619);

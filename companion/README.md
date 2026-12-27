@@ -236,6 +236,143 @@ local SQLite equivalent of D1, including isolation, unanswered/clarification
 grouping, redaction, idempotency, retention and storage failure. Actual D1/Worker
 free-plan limits and runtime have not been verified; no live data collected.
 
+## Player feedback buttons
+
+When explicitly enabled, eligible Discord answers include **Helpful** and **Flag
+for review**. A flag is saved immediately; the player can optionally choose
+**Incorrect answer**, **Incomplete answer**, **Wrong entity**, **Hard to read**,
+or **Other**. A reason is not required and is deliberately not a free-text
+field. The first rating and first supplied reason win; retries do not create
+duplicate records. Confirmations and the reason menu are always ephemeral
+(private to the clicking player), including when the original answer was
+shared with the channel. Existing clarification and page-navigation buttons
+remain usable.
+
+- This is **separate from the optional all-question diagnostics** above. Only
+  deliberate ratings move a record into the review queue. Before the player
+  clicks, a redacted bounded snapshot is kept for ten minutes so the bot can
+  associate the button with the exact question, rendered answer (including card
+  fields), published source IDs and release revision. A hashed account/channel
+  scope exists only in that temporary pending row. If no rating is clicked,
+  the pending snapshot expires and no review record is created. The cron
+  physically purges expired rows every 15 minutes; the expiry is enforced on
+  every click, regardless of cleanup timing.
+- The permanent review row contains no user, channel, or guild identifier,
+  username, token, raw Discord history, or private campaign transcript.
+  Best-effort redaction removes common personal identifiers/credentials from
+  voluntarily typed question text and the answer excerpt, but **do not share
+  personal information or secrets** in questions. The published source note IDs
+  and anchors allow review against the matching public release.
+- Only the original asker may rate the answer, even when shared. Signed
+  interactions are additionally restricted to the configured app, guild,
+  channel, campaign, random response nonce, current published release and
+  ten-minute validity window. If a button has expired, the release changed, or
+  the question wasn't the clicking user's own, ask the question again.
+  When storage is unavailable, no feedback buttons are offered on new
+  answers; previously shown buttons report unavailable rather than silently
+  losing a rating. The normal answer path still works.
+- **Disabled by default:** retain zero feedback snapshots or ratings unless
+  the separate private `FEEDBACK_DB` binding exists and both
+  `COMPANION_FEEDBACK_ENABLED=true` and
+  `COMPANION_FEEDBACK_NOTICE_ACKNOWLEDGED=true` are explicitly configured.
+  Apply `feedback.sql` to a new private D1 database (not the public index or
+  existing question log). Activate the 15-minute scheduled cleanup.
+  Ratings expire after 30 days by default (configurable 7–90 using
+  `COMPANION_FEEDBACK_RETENTION_DAYS`); cleanup runs even if capture is disabled
+  while the DB remains bound. If unbinding it, independently purge/delete the
+  retired database. Local private exports must be deleted separately when stale.
+
+### Suggested player notice (post in the private test channel before enabling)
+
+> Companion can use your voluntarily submitted campaign questions and rendered
+> answers to improve answer quality. If feedback is enabled, it briefly holds a
+> redacted answer snapshot for 10 minutes; clicking Helpful or Flag for review
+> saves that snapshot, source references and your selected reason privately for
+> 30 days. Only authorized bot operators can review it. No ordinary Discord
+> messages or raw campaign transcripts are read; rating records do not include
+> Discord account identifiers. Do not include personal information or secrets
+> in your questions. Feedback is optional.
+
+Correct the retention figure if configuring a different value, and separately
+disclose/approve all-question diagnostics or optional AI if either is enabled.
+
+### Owner-only feedback review and export
+
+Use the private D1 database console in the authorized Cloudflare account. The
+flagged-answer queue is an internal SQL view, not a Discord command or any
+public HTTP endpoint:
+
+```sql
+SELECT rated_ms, campaign, question, answer_kind, reason, preview, refs, revision
+FROM companion_flagged_feedback
+ORDER BY rated_ms DESC;
+
+SELECT campaign, rating, count(*) AS total
+FROM companion_feedback_review
+GROUP BY campaign,rating;
+```
+
+For offline review, a private authorized operator may export the view directly
+to a protected local file outside any repository (never commit the export):
+
+```bash
+wrangler d1 execute companion-private-feedback --remote --json --command "SELECT * FROM companion_flagged_feedback ORDER BY rated_ms DESC" > /private/feedback-review.json
+```
+
+Use feedback as suggestions for improving the bot, not as proof of a particular
+answer's factual correctness. No automatic modification of the wiki or campaign
+canon, public reporting, or AI invocation occurs on a rating.
+
+### Live setup still required
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications),
+   create a private test application. In General Information copy the Application
+   ID and Public Key for the Worker configuration. Do not paste a bot token or
+   an authorization token into chat, a commit, or a public README. Under
+   Installation, use Guild Install only (application commands, and the least
+   permissions needed); leave Message Content intent off. Brian personally
+   authorizes the installation in the private test server/channel. In Discord
+   Settings → Advanced, enable Developer Mode to copy the server and channel
+   IDs for the allowlist, which accepts a mapping such as
+   `{"<server-id>":{"<channel-id>":"Waterdeep"}}` (or `["Waterdeep","Candlekeep"]`
+   for both). Keep the allowlist scoped to the intended test channel.
+2. Confirm the Cloudflare account is on Workers Free. From the exact approved
+   source checkout create a Worker using `companion/wrangler.example.toml` as a
+   template, setting Application ID, Public Key and allowlist. Create a private
+   D1 database for context (`DB`, applying `context.sql`) and another for
+   feedback (`FEEDBACK_DB`, applying `feedback.sql`). Do not enable AI or
+   general diagnostics on the first test. With authorized Cloudflare CLI login,
+   the feedback migration is:
+   ```bash
+   wrangler d1 create companion-private-feedback
+   wrangler d1 execute companion-private-feedback --remote --file companion/feedback.sql
+   ```
+   Bind the returned database ID in the real private Worker config; enable
+   the 15-minute cron. Post the player notice, then set the two feedback flags
+   to true and retain the default retention unless separately agreed.
+3. Deploy the Worker only after the version-matched public Companion data is
+   available and verified. Enter its full `/interactions` endpoint URL in the
+   application General Information. The Discord verification ping must pass.
+   Register the eight test-guild commands using the existing registration
+   script and authorized test-guild credentials kept locally. Use the private
+   application install link generated by the Developer Portal; Brian chooses
+   the test server himself. Test in the one allowlisted channel only.
+
+No live Discord bot is registered or deployed by this candidate. Publish the
+version-matched approved Companion data release separately; configure the
+user's private Discord test application/guild/channel and Worker as described
+in the deployment checklist. Keep AI and all-question diagnostics off initially.
+Create the private feedback D1 database and apply the SQL migration, publish
+the notice and bind the database, then enable the two feedback flags. The
+sample Wrangler config has the relevant placeholders. Register the existing
+eight test-guild commands; the feedback buttons are standard Discord signed
+component interactions and do not require new slash commands or history access.
+Invite the application using its authorized private test-guild installation
+link and test a normal answer, flag with no reason, flag with a selected reason,
+Helpful, shared-answer cross-user denial, and expiry. Verify the private D1
+review queue and scheduled cleanup before expanding access. Actual Discord,
+Cloudflare D1 deployment, and Free Worker CPU/latency remain unverified.
+
 ## Shared renderer catalogue and paging (v6)
 
 One catalogue is built from the actual approved public rendered HTML, not from
@@ -348,7 +485,7 @@ published Obelisk release at public hosting commit 208af86.
    limit). Local catalog init was substantially reduced from ~28–43 ms to
    ~2–5 ms, but host CPU/signatures/checks and latency are **not verified**.
    If the free endpoint hits the CPU cap, stop and profile; do not upgrade.
-5. Test the deterministic bot in Discord first. Only then, if approved, provision
+5. Test the deterministic bot in Discord first. For explicit feedback, use the separate private feedback D1 database and player notice above, not the public wiki or question log. Only then, if approved, provision
    D1 using budget.sql and enable the Workers AI binding and both flags after
    checking the account is Free. Do not add a paid fallback. Explain to the
    party that AI-assisted questions send the question and relevant published
@@ -361,3 +498,16 @@ Official references: https://docs.discord.com/developers/interactions/overview ,
 https://developers.cloudflare.com/workers-ai/platform/pricing/ ,
 https://developers.cloudflare.com/workers-ai/platform/data-usage/ ,
 https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/ .
+
+### Obelisk appearance (optional)
+
+The private browser test supports independent **Icon** and **Colour palette** selectors under Appearance. All four icons and four palettes can be mixed (16 combinations), and the initial default is Archive (stacked book pages) with Monolith (graphite/lavender). Reset appearance returns to that pair without clearing chat, question logs, or the campaign. Preferences are browser-local under `obelisk.companion.appearance.v1`; nothing is written to the wiki or to the Studio app. Browsers that block storage still allow changing the appearance during the current page visit.
+
+The actual Discord app is administered independently. Optional Worker variables:
+
+| Variable | Values | Default |
+|---|---|---|
+| `COMPANION_BRAND_ICON` | `monolith`, `archive`, `waystone`, `rune` | `archive` |
+| `COMPANION_BRAND_PALETTE` | `monolith`, `archive`, `waystone`, `rune` | `monolith` |
+
+Invalid values fall back independently to the default. The palette sets generic Discord source/image/renderer embed accent colors without overriding the semantic note-type colors (NPC, faction, quest, etc.). Discord does not support changing its application avatar per question or per player: choose the matching full-mark PNG from the approved Obelisk asset bundle under `branding/<icon>/<palette>/app.png` in the Discord Developer Portal application General Information / Bot icon settings after creating the application, as appropriate. `COMPANION_BRAND_ICON` records the intended operator selection but does not upload avatars or call Discord APIs by itself. Neither setting enables AI, question logging, or new Discord access. No Discord deployment or registration is part of this candidate.

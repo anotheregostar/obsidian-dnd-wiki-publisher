@@ -94,7 +94,7 @@ function viewScore(v,selector){
 }
 const split=(value,max=540)=>{
  const out=[];let remain=String(value||'');
- while(remain.length>max){let i=remain.lastIndexOf(' ',max);if(i<max*.55)i=max;out.push(remain.slice(0,i).trim());remain=remain.slice(i).trim();}
+ while(remain.length>max){let i=remain.lastIndexOf('\n',max);if(i<max*.55)i=remain.lastIndexOf(' ',max);if(i<max*.55)i=max;out.push(remain.slice(0,i).trim());remain=remain.slice(i).trim();}
  if(remain)out.push(remain);return out;
 };
 function units(records){
@@ -144,7 +144,7 @@ export async function rendererAnswer(e,c,route){
  }
  const subject=getSubject(e,c,route.name,selector);
  if(!subject)return result('No matching published dashboard or note. Name the note or session.',[],'not-found');
- if(subject.error){const a=subject.error;if(a.kind==='invalid')return a;return {...a,pending:{slot:'name',route:{intent:'render-view',selector:safeSelector(selector)||'catalogue'},choices:a.choices||[]}};}
+ if(subject.error){const a=subject.error;if(a.kind==='invalid')return a;const saved={intent:'render-view',selector:safeSelector(selector)||'catalogue'};if(a.kind==='not-found'){const proposed=await e.clarifySubject(route.name,c,saved);if(proposed)return proposed;}return {...a,pending:{slot:'name',route:saved,choices:a.choices||[]}};}
  const d=await e.fullDocument(subject.d);
  if(selector==='catalogue'||['renderer catalogue','renderer','renderers','view','views','sections','all renderers','all views','campaign dashboard','party dashboard','vault hub'].includes(headingKey(selector)))return rendererPage(e,c,d.id,'catalogue',0);
  if(['graph','relationship graph','relationship network'].includes(headingKey(selector)))return e.executeNatural({intent:'graph',name:d.id},c,'');

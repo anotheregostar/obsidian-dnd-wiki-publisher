@@ -1,0 +1,101 @@
+# campaign|category|question|source title(s separated by ;)|required fact fragments separated by ;|optional exact card count|expected outcome (default lookup)
+Waterdeep|PCs|What level is Cote?|Cote|5
+Waterdeep|PCs|What's Pip's class?|Pip Bellycobble|Rogue
+Waterdeep|PCs|What race is Saman?|Saman Mirza|Tiefling
+Waterdeep|PCs|Which faction does Tinkler belong to?|Tinkler Rebecca Dawn|Lords of the Edge
+Waterdeep|PCs|Who is in our party?|Cote;Pip Bellycobble;Saman Mirza;Tinkler Rebecca Dawn|Cote;Pip;Saman;Tinkler
+Waterdeep|PCs|Who has the highest level in our party?|Cote|Cote;5
+Waterdeep|NPCs|Who is JB Nevercott?|Jarlaxle|Jarlaxle;Drow
+Waterdeep|NPCs|What are Laeral's titles?|Laeral Silverhand|Open Lord of Waterdeep;Lady Mage of Waterdeep
+Waterdeep|NPCs|Is Lif still alive?|Lif|Deceased
+Waterdeep|NPCs|Tell me about Grimble|Grimble|Tinkler's father;researcher
+Waterdeep|NPCs|Who is Hlam?|Hlam|spiritual adviser;Order of the Gauntlet
+Waterdeep|NPCs|What faction is Thorvin Twinbeard affiliated with?|Thorvin Twinbeard|Harpers;Xanathar Guild
+Waterdeep|NPCs|Who is Jarlaxel?|Jarlaxle|Jarlaxle;Drow
+Waterdeep|NPCs|Show pictures of Laeral Silverhand|Laeral Silverhand|Laeral Silverhand;2 published images|2
+Waterdeep|Items|Who has the Stone of Golorr?|Stone of Golorr|Laeral Silverhand
+Waterdeep|Items|Who currently has the Dragonstaff?|Dragonstaff of Ahghairon|Barok Clanghammer
+Waterdeep|Items|What can the Stone of Golorr do?|Stone of Golorr|Reads the memories;Legend Lore
+Waterdeep|Items|Where did we find the Bag of Holding?|Bag of Holding|Old Tower in the Dock Ward
+Waterdeep|Items|Where is Yalah's Necklace now?|Yalah's Necklace|Tinkler Rebecca Dawn
+Waterdeep|Items|Who is carrying the Spell Arrows?|Spell Arrows|Pip Bellycobble
+Waterdeep|Items|What items does Saman have?|Bag of Holding|Bag of Holding;Saman
+Waterdeep|Items|What kind of item is the Ioun Stone of Reserve?|Ioun Stone of Reserve|Wondrous Item
+Waterdeep|Quests|Which quests are still active?|Collect the Caches;Free Lif from the Trollskull Manor Disturbance;Investigate the Icewind Dale Curse;Stop the Arcane Brotherhood Expedition|Collect the Caches;Free Lif;Icewind Dale Curse;Arcane Brotherhood Expedition
+Waterdeep|Quests|Did we complete the Dragonstaff quest?|Find the Dragonstaff of Ahghairon|Completed
+Waterdeep|Quests|Who gave us the Collect the Caches quest?|Collect the Caches|Thorvin Twinbeard
+Waterdeep|Quests|What do we still need to do for Investigate the Icewind Dale Curse?|Investigate the Icewind Dale Curse|Make contact with the Harpers;Lift the curse
+Waterdeep|Quests|What reward were we promised for Find the Dragonstaff of Ahghairon?|Find the Dragonstaff of Ahghairon|5,000 gp
+Waterdeep|Quests|What is the objective of Stop the Arcane Brotherhood Expedition?|Stop the Arcane Brotherhood Expedition|Icewind Dale;Prisoner 237
+Waterdeep|Quests|What are our next steps?|Waterdeep 2026-11-21 Session Summary;Free Lif from the Trollskull Manor Disturbance|Free Lif;grid
+Waterdeep|Locations|Where is Trollskull Manor located?|Trollskull Manor;Trollskull Alley|Trollskull Alley;North Ward;Waterdeep
+Waterdeep|Locations|Where is Neverember's Vault located?|Neverember's Vault;Calian's Converted Windmill|Calian's Converted Windmill;Dock Ward
+Waterdeep|Locations|Which factions are known in the Dock Ward?|Dock Ward|Zhentarim;Xanathar Guild;Order of the Gauntlet
+Waterdeep|Locations|What is the Scarlet Marpenoth?|Scarlet Marpenoth|Submersible
+Waterdeep|Locations|Where is Revel's End?|Revel's End|Icewind Dale
+Waterdeep|Locations|Show the physical features of Trollskull Manor|Trollskull Manor|Creaking floorboards;old pipe smoke
+Waterdeep|Factions|Who are the members of the Harpers?|Harpers|Saman Mirza;Thorvin Twinbeard
+Waterdeep|Factions|Who leads Bregan D'aerthe?|Bregan D'aerthe|Jarlaxle
+Waterdeep|Factions|What territory does the Sea Maidens' Fair control?|Sea Maidens' Fair|Eyecatcher;Scarlet Marpenoth
+Waterdeep|Factions|Who are the stored rivals of City Watch?|City Watch|Zhentarim;Xanathar Guild
+Waterdeep|Events|What happened during Tinkler's Reunion with Grimble?|Tinkler's Reunion with Grimble|1,000 gold pieces;Icewind Dale
+Waterdeep|Events|When did the Meeting at the Seven Masks Theatre happen?|Meeting at the Seven Masks Theatre|2025-07-13
+Waterdeep|Events|Who was involved in the Meeting at the Seven Masks Theatre?|Meeting at the Seven Masks Theatre|Ronquan Astaire;Saman
+Waterdeep|Sessions|What were the key events of last Waterdeep session?|Waterdeep 2026-11-21 Session Summary|The barrier closes around the party;The Feast of the Open Door;Tinkler reunites with his father|5
+Waterdeep|Sessions|What items did we get in the last session?|Waterdeep 2026-11-21 Session Summary|no item explicitly marked acquired/received;transfers are not acquisitions||not-found
+Waterdeep|Sessions|What happened on October 17 2026?|Waterdeep 2026-10-17 Session Summary|Barok Clanghammer;Golorr
+Waterdeep|Sessions|What decisions did we make last session?|Waterdeep 2026-11-21 Session Summary|Compare clues before disturbing the upstairs grid;Search the cellar during Lif's welcome|2
+Waterdeep|Sessions|When was our first session?|Waterdeep 2025-04-26 Session Summary|2025-04-26
+Waterdeep|Relationships|Are Jarlaxle and Laeral friends?|Waterdeep 2026-09-12 Session Summary|Jarlaxle;Laeral Silverhand;Neutral
+Waterdeep|Relationships|How does Davil Starsong feel about Pip?|Waterdeep 2026-10-17 Session Summary|Davil Starsong;Pip Bellycobble;Friendly
+Waterdeep|Profiles|Show me Cote's timeline|Cote|A quiet pin and an open delivery
+Waterdeep|Profiles|Show Pip's latest journal|Pip Summary - Waterdeep 2026-11-21|2026-11-21;badger|1
+Waterdeep|Clarification|Who has the stone?|Stone of Golorr;Ioun Stone of Reserve|Stone of Golorr;Ioun Stone of Reserve;something else||ambiguous
+Waterdeep|Clarification|Who has the stone? [choose Ioun Stone of Reserve]|Ioun Stone of Reserve|Lords of the Edge||followup
+Candlekeep|PCs|What's Carric's subclass?|Carric|Eldritch Knight
+Candlekeep|PCs|What class is Old Tsu?|Old Tsu|Monk
+Candlekeep|PCs|How old is Traveller?|Traveller|40
+Candlekeep|PCs|What race is Lumpy?|Lumpy|Loxodon
+Candlekeep|PCs|Who are our party members?|Carric;Lumpy;Old Tsu;Traveller|Carric;Lumpy;Old Tsu;Traveller
+Candlekeep|NPCs|Who is Alchrist?|Alchrist|Dragonborn;Master Sage
+Candlekeep|NPCs|Is Salila Petzerios dead?|Salila Petzerios|Deceased
+Candlekeep|NPCs|Which faction does Ratman belong to?|Ratman|Hard Shells
+Candlekeep|NPCs|Tell me about Astra|Astra|Flower seller
+Candlekeep|NPCs|Who is the owner of the Bored Weasel?|Lucas Grosner|Lucas Grosner;Bored Weasel
+Candlekeep|Items|Who has the Winged Boots?|Winged Boots|Old Tsu
+Candlekeep|Items|Where did we discover Black Moss?|Black Moss|Hidden Cave in Blackgate
+Candlekeep|Items|Who owns A Deep and Creeping Darkness?|A Deep and Creeping Darkness|The Line;Ratman
+Candlekeep|Items|What does the Ring of Protection do?|Ring of Protection|+1 to AC;+1 to saving throws
+Candlekeep|Items|Who is holding the polymorph wand?|Wand of Polymorph (Damaged)|Traveller
+Candlekeep|Items|Who is the Ring of Protection attuned to?|Ring of Protection|Carric
+Candlekeep|Items|What items does Carric carry?|Ring of Protection;Carric's Book-Flail;Brass Dragon Scale Shield|Ring of Protection;Carric's Book-Flail;Brass Dragon Scale Shield
+Candlekeep|Quests|Which quests are completed?|Investigate the Cursed Tomes|Investigate the Cursed Tomes
+Candlekeep|Quests|What do we still need to do for Gather Mountain Flowers for Astra?|Gather Mountain Flowers for Astra|mountain flowers;Astra
+Candlekeep|Quests|Who gave us the Place Flowers on Lorna's Grave quest?|Place Flowers on Lorna's Grave|Lucas Grosner
+Candlekeep|Quests|What is the objective of Investigate Vermillion?|Investigate Vermillion|mine and its residents;Hard Shells
+Candlekeep|Quests|When was Protect the Caravan Routes assigned?|Protect the Caravan Routes|2025-07-05
+Candlekeep|Quests|What rewards were promised for Investigate the Cursed Tomes?|Investigate the Cursed Tomes|Favor from Candlekeep
+Candlekeep|Quests|What are our next steps?|Candlekeep 2026-08-07 Session Summary;Investigate Vermillion|Vermillion
+Candlekeep|Locations|Where is the Bored Weasel?|Bored Weasel;Mairin|Mairin;Cloud Peaks
+Candlekeep|Locations|Where is the Aesalor Mercantile Office located?|Aesalor Mercantile Office;Blackgate District|Blackgate District;Baldur's Gate
+Candlekeep|Locations|What is the climate of Cloud Peaks?|Cloud Peaks|Temperate highland
+Candlekeep|Locations|What is the status of Vermillion?|Vermillion|Abandoned
+Candlekeep|Factions|Who are the known members of Amberdune Pack?|Amberdune Pack|Corvalla;Inbar;Avani;Nidala
+Candlekeep|Factions|What faction type is Flaming Fist?|Flaming Fist|Order
+Candlekeep|Factions|What territory do the Hard Shells control?|Hard Shells|Hidden Cave in Blackgate
+Candlekeep|Factions|What are the stored rivals of the Aesalor Mercantile Consortium?|Aesalor Mercantile Consortium|Hard Shells
+Candlekeep|Events|What happened during Corvalla's Confession?|Corvalla's Confession|Nidala;copied books
+Candlekeep|Events|When did the Coast Way Ambush and Book Theft happen?|Coast Way Ambush and Book Theft|2026-07-10
+Candlekeep|Events|Where was the Discovery of the Black Moss Cave?|Discovery of the Black Moss Cave|Canal Bridge
+Candlekeep|Events|Who participated in Corvalla's Confession?|Corvalla's Confession|Carric;Lumpy
+Candlekeep|Sessions|What happened last session?|Candlekeep 2026-08-07 Session Summary|Astra;Kerrig;Mind-Guarding Draughts
+Candlekeep|Sessions|What were the key events of last session?|Candlekeep 2026-08-07 Session Summary|Astra recalls Vermillion;Kerrig prepares protection for sleep|6
+Candlekeep|Sessions|What quest updates did we have in the last session?|Candlekeep 2026-08-07 Session Summary|Protect the Caravan Routes;Investigate Vermillion|2
+Candlekeep|Sessions|Recap July 25 2026|Candlekeep 2026-07-25 Session Summary|Amberdune Pack;Alchrist;Helm of Comprehend Languages
+Candlekeep|Sessions|Which items did we get on July 25 2026?|Candlekeep 2026-07-25 Session Summary|Helm of Comprehend Languages
+Candlekeep|Relationships|What's the relationship between Ratman and Fey Dragon Wyrmling?|Ratman;Fey Dragon Wyrmling|Allied;Rider
+Candlekeep|Relationships|How does Të feel about Traveller?|Candlekeep 2026-02-20 Session Summary|Allied
+Candlekeep|Profiles|Show me Carric's timeline|Carric|The familiars scout the approaches;Nightmare accounts fit meenlock activity
+Candlekeep|Profiles|Show Old Tsu's most recent journal|Old Tsu Summary - Candlekeep 2026-08-07|2026-08-07;flowers|1
+Candlekeep|Profiles|Show Old Tsu's timeline for August 7 2026|Old Tsu|Astra recalls Vermillion;Kerrig prepares protection for sleep
+Candlekeep|Clarification|Who has the wand?|Wand of Polymorph (Damaged)|Traveller
