@@ -1,6 +1,7 @@
 import { array, fail, record, type ProjectedNote, type Note } from '../core/model.js';
 import { dateKey, formatDate, sessionContext } from '../core/chronology.js';
 import { renderCarousel } from '../ui/carousel.js';
+import {inlineChapter,timelineActions} from '../ui/session-layout.js';
 import { renderNativeInfobox } from '../ui/native-infobox.js';
 import type { NpcContext } from './npc.js';
 import { projectEvent, type EventReference } from '../core/event-projection.js';
@@ -99,16 +100,24 @@ export async function renderProjectedEvent(note:ProjectedNote,c:EventContext,own
  }
  html+=section('Event Summary',summary||empty('No event summary recorded.'));
  let timeline='';
+ const sessionRows=new Map<string,{historical:boolean;html:string}>();
  for(const scene of model.scenes){
   const body=await c.value(scene.summary)+
    '<details class="event-scene-details"><summary>Details</summary>'+await sceneDetails(scene.date,scene.historical)+
    await detail('Location',scene.location)+await detail('Participants',scene.participants)+'</details>';
-  timeline+='<details class="session-entry event-scene-card character-scene scene-'+esc(scene.category.toLowerCase().replace(/[^a-z]/g,''))+'"><summary><span class="scene-heading"><span class="session-entry-title">'+esc(scene.title)+'</span><small>'+esc(scene.category)+'</small></span></summary><div class="session-entry-inner">'+body+'</div></details>';
+  const group=sessionRows.get(scene.date)??{historical:scene.historical,html:''};
+  group.html+='<details class="session-entry event-scene-card character-scene scene-'+esc(scene.category.toLowerCase().replace(/[^a-z]/g,''))+'"><summary><span class="scene-heading"><span class="session-entry-title">'+esc(scene.title)+'</span><small>'+esc(scene.category)+'</small></span></summary><div class="session-entry-inner">'+body+'</div></details>';
+  sessionRows.set(scene.date,group);
+ }
+ for(const [date,group] of sessionRows){
+  const session=c.notes.find(n=>n.data.type==='sessionsummary'&&n.data.campaign===d.campaign&&n.data.session_date===date&&n.path==='1-Campaigns/'+d.campaign+'/1 - Session Summaries/'+date+'/'+d.campaign+' '+date+' Session Summary.md');
+  const chapter=await inlineChapter(session?.data.chapter,c.value);
+  timeline+='<div class="character-timeline-day" data-timeline-date="'+esc(date)+'"><div class="timeline-session-heading"><span class="timeline-session-label">'+dateLabel(date)+(group.historical?' · Historical record':'')+(chapter?' <span class="pc-timeline-chapter"> · '+chapter+'</span>':'')+'</span>'+timelineActions+'</div><div class="session-entry-list">'+group.html+'</div></div>';
  }
  const renderRef=async(r:EventReference)=>{
   return '<div class="faction-account"><p class="npc-source-label">'+esc(r.kind)+(r.person?' · '+await c.value(r.person):'')+(r.date?' · '+dateLabel(r.date):' · Date not recorded')+(r.historical?' · Historical record':'')+'</p>'+await c.value(r.text)+'</div>';
  };
- if(timeline)timeline='<div data-character-timeline><div class="timeline-toolbar"><div class="timeline-actions"><button type="button" data-timeline-expand>Expand all</button><button type="button" data-timeline-collapse>Collapse all</button></div></div><div class="session-entry-list">'+timeline+'</div></div>';
+ if(timeline)timeline='<div data-character-timeline><div class="session-entry-list">'+timeline+'</div></div>';
  else if(model.milestones.length){
   timeline='<p class="npc-source-label">Earlier milestones from the Event note.</p>'+(await Promise.all(model.milestones.map(renderRef))).join('');
  }

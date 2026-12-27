@@ -4,7 +4,6 @@ import {projectFaction,factionResolver,type FactionAccount} from '../core/factio
 import type {EntityPageContext} from './entity-pages.js';
 import {renderCarousel} from '../ui/carousel.js';
 import {renderNativeInfobox} from '../ui/native-infobox.js';
-import {extractLegacyBody} from '../core/legacy-body.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const has=(v:unknown)=>v!=null&&v!==''&&(!Array.isArray(v)||v.length>0)&&(!record(v)||Object.keys(v).length>0)&&!(typeof v==='string'&&/^\[?(?:none|unknown)\]?$|^[-—]$/i.test(v.trim()));
@@ -30,10 +29,17 @@ export async function renderProjectedFaction(note:ProjectedNote,tail:string,c:En
  };
  const value=async(v:unknown)=>await c.value(v);
  const bullets=async(items:[string,unknown][])=>'<ul>'+ (await Promise.all(items.filter(([,v])=>has(v)).map(async([label,v])=>'<li><strong>'+esc(readable(label))+':</strong> '+await value(v)+'</li>'))).join('')+'</ul>';
- const label=(a:FactionAccount)=>a.contextOnly?(a.kind==='overview'?'Recorded overview context':a.kind==='scene'?'Related scene (context only)':'Related faction development (context only)'):a.stored?'Stored faction-note reference':a.kind==='event'?'Faction event account':a.kind==='milestone'?'Faction milestone':'Faction development';
- const meta=async(a:FactionAccount)=>a.metadata.length?'<div class="entity-detail-grid">'+(await Promise.all(a.metadata.map(async m=>'<div class="entity-field"><span>'+esc(m.label)+'</span><div>'+await value(m.value)+'</div></div>'))).join('')+'</div>':'';
- const account=async(a:FactionAccount,heading=true)=>'<div class="faction-account">'+(heading?'<strong>'+esc(label(a))+'</strong>':'')+
-  (a.event&&heading?'<div>'+c.dateLink(a.event,a.event.title)+'</div>':a.eventRef&&heading?'<div>'+await value(a.eventRef)+'</div>':'')+await value(a.text)+(a.metadata.length?fold('Details',await meta(a)):'')+'</div>';
+ // Keep the reader presentation compact, just like native table rows. The
+ // extra facts remain available behind one contextual disclosure.
+ const inline=async(v:unknown)=>(await value(v)).replace(/^<p>|<\/p>\s*$/g,'');
+ const rowLabel=async(label:string,v:unknown)=>'<div class="faction-detail-line"><strong>'+esc(label)+':</strong> '+await inline(v)+'</div>';
+ const detail= (label:string,body:string)=>body?'<details class="faction-inline-details"><summary aria-label="'+esc(label)+'" title="'+esc(label)+'"> <span class="faction-detail-chevron" aria-hidden="true"></span></summary>'+body+'</details>':'';
+ const compactAccount=async(a:FactionAccount)=>{
+  let body='';
+  if(a.event||a.eventRef)body+=await rowLabel('Related event',a.event?'[['+a.event.path+'|'+a.event.title+']]':a.eventRef);
+  for(const item of a.metadata.filter(m=>m.label==='Outcome'))body+=await rowLabel('Outcome',item.value);
+  return body;
+ };
  const image=await renderCarousel(note,c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):'<aside class="infobox">'+image+await bullets([['Faction type',d.faction_type],['Alignment',d.alignment],['Influence',d.influence_scope],['Status',d.status]])+'</aside>';
  if(!c.nativeInfobox&&!image&&has(d.primary_image))html+='<p class="journal-empty">Illustration unavailable in this preview.</p>';
@@ -49,25 +55,38 @@ export async function renderProjectedFaction(note:ProjectedNote,tail:string,c:En
  let membership=members.length?'<h3>Known members (faction note)</h3>'+await value(members):'';
  if(affiliations.length)membership+='<h3>Affiliations recorded on character notes</h3><ul>'+affiliations.map(n=>'<li>'+c.dateLink(n,n.title)+'</li>').join('')+'</ul>';
  if(!c.nativeInfobox)html+=section('Membership and affiliations',(membership?'<p>Explicitly recorded affiliations, not participation inferred from events.</p>':'')+(membership||'<p>No explicit members or affiliations recorded.</p>'));
- const stored=array(d.faction_relationships).filter(record).filter(policy.isPublicRecord);
- let storedRelationships='';
- for(const r of stored){
-  if(!has(r.target))continue;
-  storedRelationships+='<tr><td>'+await value(r.target)+'</td><td>'+await value(r.status)+'</td><td>'+(has(r.nature)?await value(r.nature):'')+(has(r.notes)?fold('Stored notes',await value(r.notes)):'')+'</td></tr>';
+ const badge=(status:string,tone?:string)=>'<span class="faction-status-badge faction-status-'+esc(String(tone??status).toLowerCase().replace(/[^a-z0-9-]/g,'-'))+'">'+esc(status||'Unknown')+'</span>';
+ let relationRows='';
+ for(const group of model.relationships){
+  let status=group.hasDated||group.manualOverride?badge(group.statusLabel,group.badge):'';
+  let description=group.hasDated||group.manualOverride?'<div class="faction-relationship-description">'+await inline(group.description||'[Unknown]')+'</div>':'';
+  for(const entry of group.manualEntries){status+='<div class="faction-manual-variant"><small>'+esc(entry.label??'Stored reference')+'</small>'+badge(entry.statusLabel??entry.status,entry.badge)+'</div>';description+='<div class="faction-manual-variant"><strong>'+esc(entry.label??'Stored reference')+': </strong>'+await inline(entry.description||'[Unknown]')+'</div>';}
+  let history='';
+  if(group.manualSource?.notes)history+=await rowLabel('Stored notes',group.manualSource.notes);
+  if(group.datedDescription)history+=await rowLabel('Recorded relationship',group.datedDescription);
+  if(group.history.length){history+='<ol class="faction-relationship-history">';for(const entry of group.history){history+='<li><strong>'+dateLink(entry.date)+'</strong><div>'+await inline(entry.interaction)+'</div>';for(const [label,values] of [['Development',entry.change],['Event',entry.events],['Location',entry.locations],['Other participants',entry.participants],['Outcome',entry.outcome],['Notes',entry.notes]] as [string,string[]|undefined][])if(values?.length)history+=await rowLabel(label,values.join(' · '));history+='</li>';}history+='</ol>';}
+  description+=detail(group.hasDated?'Notable interactions':'Details',history);
+  relationRows+='<tr><td>'+await inline('[['+group.counterpart.path+'|'+group.counterpart.basename+']]')+'</td><td>'+status+'</td><td>'+description+'</td></tr>';
  }
- let relationships=tracking.relationships?'<h3>Recorded directional relationships</h3>'+tracking.relationships:'';
- if(storedRelationships)relationships+='<h3>Stored faction-note relationships</h3><table><thead><tr><th>Faction / entity</th><th>Recorded status</th><th>Nature / notes</th></tr></thead><tbody>'+storedRelationships+'</tbody></table>';
- if(!c.nativeInfobox&&(has(d.primary_allies)||has(d.primary_enemies)))relationships+=await bullets([['Stored allies',d.primary_allies],['Stored rivals',d.primary_enemies]]);
- if(relationships)html+=section('Faction Relationships',relationships,'cyan');
+ // Resolve both recorded and note-authored references into one table; an
+ // unresolvable identity is not a valid relationship row.
+ let relations=relationRows?'<table class="quest-history-table faction-relationship-table"><thead><tr><th>Related Entity</th><th>Status</th><th>Relationship Description</th></tr></thead><tbody>'+relationRows+'</tbody></table>':'';
+ if(!c.nativeInfobox&&(has(d.primary_allies)||has(d.primary_enemies)))relations+=await bullets([['Stored allies',d.primary_allies],['Stored rivals',d.primary_enemies]]);
+ if(relations)html+=section('Faction Relationships',relations,'cyan');
  let activity='';
  for(const group of model.groups.filter(g=>!g.primary.contextOnly)){
   const a=group.primary;
-  const title=a.event?c.dateLink(a.event,a.event.title):a.eventRef?await value(a.eventRef):a.contextOnly?esc(label(a)):esc(a.title||'Faction development');
-  const supporting=group.additional.length?fold('Additional recorded accounts ('+group.additional.length+')',(await Promise.all(group.additional.map(x=>account(x)))).join('')):'';
-  activity+='<tr class="faction-activity-row"><td>'+dateLink(group.date)+await chapter(group.date)+'</td><td>'+title+'</td><td>'+await account(a,false)+supporting+'</td></tr>';
+  const title=a.event?c.dateLink(a.event,a.event.title):a.eventRef?await inline(a.eventRef):esc(a.title||'Faction development');
+  // Native activity: direct dated account first, then one compact disclosure.
+  // Indirect related entities/scenes aren't faction actions and must not be
+  // added to the table merely because they appear in the same session.
+  let support=await compactAccount(a);
+  const additional=group.additional.filter(x=>!x.contextOnly||x.kind==='overview');
+  for(const x of additional)support+=await rowLabel('Additional account',x.text);
+  activity+='<tr class="faction-activity-row"><td>'+dateLink(group.date)+await chapter(group.date)+'</td><td>'+title+'</td><td>'+await value(a.text)+detail('Activity details',support)+'</td></tr>';
  }
  let history=activity?'<table class="quest-history-table faction-activity-table"><thead><tr><th>Session date / chapter</th><th>Faction Activity</th><th>Development / Outcome</th></tr></thead><tbody>'+activity+'</tbody></table>':'<p>No dated faction activity recorded.</p>';
- html+=section('Significant Faction Activity',history,'cyan');
+ html+=section('Significant Faction Activity',history,'cyan').replace('faction-native character-card','faction-native faction-significant character-card');
  let roles='';const filters:{key:string;label:string;count:number}[]=[];
  for(const g of model.roles){
   const key='actor-'+filters.length;filters.push({key,label:g.actor.title,count:1});
@@ -75,22 +94,31 @@ export async function renderProjectedFaction(note:ProjectedNote,tail:string,c:En
   const days=[...new Set(g.actions.map(a=>a.date))];
   for(const day of days){
    const dated=g.actions.filter(a=>a.date===day),direct=dated.filter(a=>!a.context),contextual=dated.filter(a=>a.context);
-   const renderAction=async(a:typeof dated[number])=>'<div class="faction-account">'+(a.context?'<p class="npc-source-label">Related Event account (not membership)'+(a.event?' · '+c.dateLink(a.event,a.event.title):'')+'</p>':'')+await value(a.text)+'</div>';
-   actions+='<div>'+(days.length>1?'<p class="npc-source-label">'+dateLink(day)+'</p>':'')+(await Promise.all((direct.length?direct:contextual).map(renderAction))).join('');
-   if(direct.length&&contextual.length)actions+=fold('Expand related Event accounts',(await Promise.all(contextual.map(renderAction))).join(''));
+   // Direct faction role is authoritative; if none exists, the explicit
+   // same-event role is sufficient. Repeated event context isn't another role.
+   const selected=direct.length?direct:contextual;
+   actions+='<div>'+(days.length>1?'<p class="npc-source-label">'+dateLink(day)+'</p>':'')+(await Promise.all(selected.map(async a=>'<div class="faction-account">'+await value(a.text)+'</div>'))).join('');
    actions+='</div>';
   }
   roles+='<tr class="faction-role-row" data-quest-key="'+key+'"><td>'+c.dateLink(g.actor,g.actor.title)+'</td><td>'+actions+'</td></tr>';
  }
  html+=section('NPC / PC Involvement',roles?'<div data-quest-filter-group><div class="timeline-toolbar"><div class="timeline-filters"><button type="button" data-quest-filter="all" aria-pressed="true">All ('+filters.length+')</button>'+filters.map(f=>'<button type="button" data-quest-filter="'+f.key+'" aria-pressed="false">'+esc(f.label)+' ('+f.count+')</button>').join('')+'</div></div><table class="journal-table faction-role-table"><thead><tr><th>NPC / PC</th><th>Role / Action for this Faction</th></tr></thead><tbody>'+roles+'</tbody></table></div>':'<p>No actor-specific faction involvement recorded.</p>');
- // Preserve, but do not broaden, the previously approved DM reference
- // disclosure and exact authored secret / hook fields.
+ // Render permitted authored lore directly, not under a redundant DM panel.
+ // Explicitly hidden nested records stay withheld by the projection policy.
  const lore=record(d.rumors_secrets_hooks)?d.rumors_secrets_hooks:undefined;
- if(lore){
-  const external=has(lore.external_knowledge)?'<h3>Established External Knowledge</h3>'+await value(lore.external_knowledge):'';
-  const secrets=has(lore.internal_secrets)?'<h3>Internal Secrets</h3>'+await value(lore.internal_secrets):'';
-  const hooks=has(lore.plot_hooks)?'<h3>Plot Hooks</h3>'+await value(lore.plot_hooks):'';
-  if(external||secrets||hooks)html+=section('Rumors, Secrets &amp; Hooks',external+(secrets||hooks?fold('Private DM reference: secrets and hooks',secrets+hooks):''),'yellow');
+ const isPublic=(v:Record<string,unknown>)=>policy.isPublicRecord(v)&&String(v.visibility??'').trim().toLowerCase()!=='hidden'&&(!record(v.wiki)||String(v.wiki.visibility??'').trim().toLowerCase()!=='hidden');
+ const privacyKeys=new Set(['visibility','private','dm_only','draft','mycontainer','wiki']);
+ const present=(v:unknown)=>v!=null&&v!==''&&(!Array.isArray(v)||v.length>0)&&(!record(v)||Object.keys(v).length>0);
+ const approved=(v:unknown):unknown=>{
+  if(Array.isArray(v))return v.map(approved).filter(present);
+  if(!record(v))return v;
+  if(!isPublic(v))return undefined;
+  return Object.fromEntries(Object.entries(v).filter(([k])=>!privacyKeys.has(k.toLowerCase())).map(([k,x])=>[k,approved(x)]).filter(([,x])=>present(x)));
+ };
+ if(lore&&isPublic(lore)){
+  const fields:[string,unknown][]=[['Internal Secrets',approved(lore.internal_secrets)],['External Knowledge',approved(lore.external_knowledge)],['Plot Hooks',approved(lore.plot_hooks)]];
+  const rendered=(await Promise.all(fields.filter(([,v])=>has(v)).map(async ([label,v])=>'<li><strong>'+esc(label)+':</strong>'+await value(v)+'</li>'))).join('');
+  if(rendered)html+=section('Rumors, Secrets &amp; Hooks','<ul class="faction-lore-list">'+rendered+'</ul>','yellow').replace('faction-native character-card','faction-native faction-lore character-card');
  }
  if(!c.nativeInfobox){
   const pairs:[string,unknown][]=[['Quests',d.related_quests],['NPCs',d.related_npcs],['Party members',d.related_pcs],['Locations',d.related_locations],['Items',d.related_items],['Factions',d.related_factions],['Events',d.related_events],['Sessions',d.related_sessions]];

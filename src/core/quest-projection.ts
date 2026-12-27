@@ -166,11 +166,21 @@ export function projectQuest(note:ProjectedNote,owners:Iterable<Note>,visible:Pr
  // Preserve legacy milestones that have no same-date exact copy, including
  // undated authored entries. Never promote an undated value to a dated event.
  const allActivity=activity.slice();activity=activity.filter(e=>!nested.has(e));
- for(const raw of array(note.data.timeline)){
+ for(const [index,raw] of array(note.data.timeline).entries()){
   if(!clean(raw))continue;
   const m=raw.match(/^(\d{4}-\d{2}-\d{2})\s*[:\-]\s*(.+)$/s),date=m&&validDate(m[1])?m[1]:undefined,text=date?m![2]:raw;
   if(allActivity.some(e=>e.date===date&&norm(e.text)===norm(text)))continue;
-  const item:QuestActivity={date,text,category:'timeline',stored:true,supporting:[]};if(!activity.some(e=>e.stored&&e.date===date&&norm(e.text)===norm(text)))activity.push(item);
+  const item:QuestActivity={date,text,category:'timeline',stored:true,supporting:[]};
+  // A migration may retain an older wording even after the author edits the
+  // original note. Correlate by its explicit unique source locator and date,
+  // not fuzzy wording. Retain the authored account under the same activity.
+  const sourceRows=date?all.filter(r=>r.date===date&&r.field==='entity_details'&&r.record.section==='timeline'&&r.record.source_basis==='accepted_campaign_note'&&r.record.source_locator==='timeline['+index+']'&&resolve(r.record.source_entity_note,new Set(['quest']))?.path===note.path):[];
+  if(sourceRows.length===1){
+   const match=allActivity.find(e=>e.row===sourceRows[0]);
+   const parent=match&&(activity.find(e=>e===match||e.supporting.includes(match)));
+   if(parent){parent.supporting.push(item);continue;}
+  }
+  if(!activity.some(e=>e.stored&&e.date===date&&norm(e.text)===norm(text)))activity.push(item);
  }
  activity.sort(compare);
  const involvement:QuestPerson[]=[],seenPeople=new Set<string>();

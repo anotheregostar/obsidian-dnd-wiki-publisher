@@ -1,5 +1,5 @@
 import {array,record,type Metadata,type Note,type ProjectedNote} from '../core/model.js';
-import {dateKey,formatDate} from '../core/chronology.js';
+import {formatDate,linkTarget} from '../core/chronology.js';
 import engine from '../vendor/campaign-core/entity-activity-index/engine.js';
 import {projectItemNative,itemKnown,itemNarrative,itemNorm,itemText,type ItemGroup} from '../core/item-native-projection.js';
 import {renderCarousel} from '../ui/carousel.js';
@@ -35,41 +35,77 @@ function sessionCell(note:ProjectedNote,date:string,c:EntityPageContext){
  const target=c.notes.filter(n=>n.data.type==='sessionsummary'&&n.data.campaign===note.data.campaign&&String(n.data.session_date)===date&&n.path==='1-Campaigns/'+note.data.campaign+'/1 - Session Summaries/'+date+'/'+note.data.campaign+' '+date+' Session Summary.md');
  return target.length===1?{date:c.dateLink(target[0],date),chapter:array(target[0].data.chapter).filter(itemKnown)}:{date:esc(date),chapter:[]};
 }
-const groupCategories=(g:ItemGroup)=>[...new Set([g.category,...g.rows.filter(r=>r!==g.initialCustody).map(r=>engine.itemActivityCategory(r)).filter((v):v is string=>!!v)])];
-async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext){
+const primaryCategories=(g:ItemGroup)=>[...new Set([g.category,...g.rows.filter(r=>r!==g.initialCustody&&r.field==='entity_details'&&r.record.section==='state_change').map(r=>engine.itemActivityCategory(r)).filter((v):v is string=>!!v)])];
+const groupCategories=(g:ItemGroup)=>[...new Set([...primaryCategories(g),...(g.related??[]).flatMap(primaryCategories)])];
+const inline=async(c:EntityPageContext,v:unknown)=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'');
+const line=async(c:EntityPageContext,label:string,v:unknown)=>'<div class="item-state-line"><strong>'+esc(label)+':</strong> '+await inline(c,v)+'</div>';
+function sameActor(c:EntityPageContext,a:unknown,b:unknown){
+ if(typeof a!=='string'||typeof b!=='string'||!a.trim()||!b.trim())return false;
+ const at=linkTarget(a),bt=linkTarget(b),ar=c.resolve(at),br=c.resolve(bt);
+ return ar&&br?ar.path===br.path:at===bt;
+}
+async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext,currentHolder:unknown){
  const r=g.row.record;
  const heading=r.action==='updated'&&r.custody==='holder_confirmed'?'Holder confirmation':labels[g.category]??human(g.category);
  const title=itemText(r.title),primary=itemNarrative(g.row);
- let content='';
- const seenProse=new Set<string>(),seenFacts=new Set<string>(),facts:string[]=[];
- // Distinct authored narratives remain available; exact copies in correlated
- // rows render once. State attributes remain typed and do not imply transfers.
- for(const row of [g.row,...g.rows.filter(x=>x!==g.row)]){
+ const lines=primary.split(/\r?\n/).filter(v=>v.trim()).map(v=>/^(Holder|Notes|Who|Where|During):\s*(\S.*)$/i.exec(v.trim()));
+ const structured=lines.length>0&&lines.every(Boolean);
+ const recovered=structured?g.related?.find(x=>itemKnown(itemNarrative(x.row))):undefined;
+ let content=structured?(recovered?await c.value(itemNarrative(recovered.row)):''):await c.value(primary),supplement='';
+ for(const match of structured?lines:[])content+=await line(c,match![1],match![2]);
+ const seenProse=new Set([itemNorm(primary),...(recovered?[itemNorm(itemNarrative(recovered.row))]:[])]),seenFacts=new Set<string>();
+ for(const row of g.rows){
   const rec=row.record,prose=itemNarrative(row),norm=itemNorm(prose);
-  if(itemKnown(prose)&&norm&&!seenProse.has(norm)){
-   seenProse.add(norm);const otherTitle=itemText(rec.title);
-   if(row!==g.row&&otherTitle&&itemNorm(otherTitle)!==norm&&itemNorm(otherTitle)!==itemNorm(title))content+='<h4>'+esc(otherTitle)+'</h4>';
-   const lines=prose.split(/\r?\n/).filter(v=>v.trim()).map(v=>/^(Holder|Notes|Who|Where|During):\s*(\S.*)$/i.exec(v.trim()));
-   if(lines.length&&lines.every(Boolean))for(const match of lines)content+='<div><strong>'+esc(match![1])+':</strong> '+(await c.value(match![2])).replace(/^<p>|<\/p>\s*$/g,'')+'</div>';
-   else content+=await c.value(prose);
+  // The native presentation makes discovery and its initial receipt one row;
+  // show only primary narrative by default, acquisition notes in the disclosure.
+  if(row===g.initialCustody){
+   const holder=engine.latestKnownHolder([row]);
+   if(holder.status==='holder'&&holder.holder&&!lines.some(m=>m&&/holder/i.test(m[1]))){
+    const ref='[['+holder.holder+']]';
+    content+=await line(c,sameActor(c,ref,currentHolder)?'Current holder':'Holder at discovery',ref);
+   }
+   const notes=itemText(rec.details).replace(/^Holder:[^\r\n]*(?:\r?\n|$)/i,'').replace(/^Notes:\s*/i,'');
+   if(itemKnown(notes)&&!seenProse.has(itemNorm(notes))){supplement+=await line(c,'Acquisition notes',notes);seenProse.add(itemNorm(notes));}
+  }else if(row!==g.row&&itemKnown(prose)&&norm&&!seenProse.has(norm)){
+   { supplement+='<div>'+await c.value(prose)+'</div>';seenProse.add(norm); }
   }
-  const values:[string,unknown][]=[['Action',row.field==='inventory_log'?rec.action:undefined],['Certainty',rec.certainty],['From',rec.from_holder],['To',rec.to_holder],['Recipient scope',rec.recipient_scope],['Quantity',rec.quantity],['Custody',rec.custody],['Related event',rec.related_event],['Related events',rec.related_events],['Related quests',rec.related_quests],['Location',rec.location],['Participants',rec.participants],['How identified',rec.identification_method],['Identified as',rec.identified_as],['Identification source',rec.identification_reference],['Perspective',rec.perspective],['Status',rec.status]];
-  if(row.field==='entity_details'&&rec.section==='state_change'&&itemText(rec.state_key))values.push([stateLabel[String(rec.state_key)]??human(String(rec.state_key)),rec.state_value]);
-  for(const [label,value] of values){
-   if(!itemKnown(value))continue;
-   const key=label+'|'+ JSON.stringify(value);
-   if(seenFacts.has(key))continue;seenFacts.add(key);
-   facts.push('<div><strong>'+esc(label)+':</strong> '+await itemValue(value,c)+'</div>');
+  // Only the native exposed typed fields; certainty matters when not confirmed.
+  const stateFields:[string,unknown][]=[];
+  if(rec.section==='state_change'&&itemText(rec.state_key)){
+   if(engine.itemActivityCategory(row)==='identification'){
+    const status=itemText(rec.state_value),statusOnly=/^(?:\[unknown\]|unknown|unidentified|not identified|(?:partially |fully )?identified)$/i.test(status);
+    stateFields.push(['How identified',rec.identification_method],['Identified as',rec.identified_as??(statusOnly?'':status)]);
+    if(statusOnly)stateFields.push(['Identification status',status]);
+   }else stateFields.push([stateLabel[String(rec.state_key)]??human(String(rec.state_key)),rec.state_value]);
   }
+  // Uncertainty belongs to the recorded prose, not a generic technical details list.
+  for(const [label,v] of stateFields){const key=label+'|'+JSON.stringify(v);if(itemKnown(v)&&!seenFacts.has(key)){content+=await line(c,label,v);seenFacts.add(key);}}
  }
- const when=sessionCell(note,g.row.date,c),chapter=when.chapter.length?'<small class="item-activity-chapter">'+(await Promise.all(when.chapter.map(async v=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'')))).join(' · ')+'</small>':'';
+ const meta:[string,unknown][]=[['Linked event',r.related_event],['From',g.category==='custody'?r.from_holder:undefined],['To',g.category==='custody'?r.to_holder:undefined],['Related quest',r.related_quests],['Quantity',Number.isSafeInteger(r.quantity)&&Number(r.quantity)>1?r.quantity:undefined]];
+ const shown=title+' '+primary+' '+[...seenProse].join(' ');
+ for(const [label,v] of meta)if(itemKnown(v)&&!(typeof v==='string'&&shown.includes(v)))supplement+=await line(c,label,v);
+ for(const child of g.related??[]){
+  if(child===recovered)continue;
+  const narrative=itemNarrative(child.row);if(!itemKnown(narrative)||seenProse.has(itemNorm(narrative)))continue;
+  seenProse.add(itemNorm(narrative));supplement+='<div class="item-related-account"><span class="item-category-badge item-category-'+esc(child.category)+'">'+esc(labels[child.category]??human(child.category))+'</span>'+await c.value(narrative)+'</div>';
+ }
+ const transferred=g.category==='custody'&&r.action==='transferred'&&engine.wikilinks(r.from_holder).length===1&&engine.wikilinks(r.to_holder).length===1?'<strong>Transferred: '+await inline(c,r.from_holder)+' → '+await inline(c,r.to_holder)+'</strong>':'';
+ if(transferred)content=transferred+content;
+ const when=sessionCell(note,g.row.date,c),chapter=when.chapter.length?'<small class="item-activity-chapter">'+(await Promise.all(when.chapter.map(v=>inline(c,v)))).join(' · ')+'</small>':'';
  const distinctTitle=title&&itemNorm(title)!==itemNorm(primary)&&itemNorm(title)!==itemNorm(heading);
- const archive=g.row.path.includes('/9 - Historical Records/')?'<p class="journal-quote-context">Explicit dated historical Item-note account.</p>':'';
+ const archive=g.row.path.includes('/9 - Historical Records/')?'<small class="journal-quote-context">Historical record</small>':'';
  const categories=groupCategories(g);
- return '<tr class="item-native-activity" data-quest-key="'+esc(categories.join(' '))+'"><td>'+when.date+chapter+'</td><td>'+categories.map(key=>'<span class="item-category-badge item-category-'+esc(key)+'">'+esc(labels[key]??human(key))+'</span>').join('')+'</td><td>'+(heading==='Holder confirmation'?'<strong>Holder confirmation</strong> ':'')+(distinctTitle?'<strong>'+esc(title)+'</strong> ':'')+archive+content+(facts.length?fold('Recorded details',facts.join('')):'')+'</td></tr>';
-
+ return '<tr class="item-native-activity" data-quest-key="'+esc(categories.join(' '))+'" data-quest-primary-category="'+esc(g.category)+'"><td>'+when.date+chapter+'</td><td>'+primaryCategories(g).map(key=>'<span class="item-category-badge item-category-'+esc(key)+'">'+esc(labels[key]??human(key))+'</span>').join('')+'</td><td>'+(heading==='Holder confirmation'?'<strong>Holder confirmation</strong> ':'')+(distinctTitle?'<strong>'+esc(title)+'</strong> ':'')+archive+content+(supplement?'<details class="item-activity-extra"><summary aria-label="Show more activity details" title="Show more activity details"> </summary>'+supplement+'</details>':'')+'</td></tr>';
 }
-export async function renderProjectedItem(note:ProjectedNote,tail:string,c:EntityPageContext,tracking:{state:string;activity:string},owners:Iterable<Note>):Promise<string>{
+type ItemCurrent={custody:ReturnType<typeof engine.latestKnownHolder>;states:ReturnType<typeof engine.itemStateChangeModel>['states'];holderDiffers:boolean};
+function stateText(model:ItemCurrent['states'][string]|undefined):string{
+ if(model?.status==='confirmed'||model?.status==='unknown')return model.value||'[Unknown]';
+ if(model?.status==='uncertain_after')return 'Unconfirmed (later uncertain report)';
+ if(model?.status==='conflict')return 'Conflicting records - review required';
+ if(model?.status==='unconfirmed')return 'Uncertain report only';
+ return '[Unknown]';
+}
+export async function renderProjectedItem(note:ProjectedNote,tail:string,c:EntityPageContext,tracking:{state:string;activity:string;current?:ItemCurrent},owners:Iterable<Note>):Promise<string>{
  const d=note.data,m=projectItemNative(note,c.notes,owners);
  const image=await renderCarousel(note,c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):'<section class="entity-profile">'+image+'<div class="entity-detail-grid">'+await fields(c,d,[['Item type','item_type'],['Rarity','rarity'],['Status','status'],['First seen','first_appearance'],['Discovery location','discovered_in']])+'</div></section>';
@@ -81,38 +117,42 @@ export async function renderProjectedItem(note:ProjectedNote,tail:string,c:Entit
  let overview=summary||muted('No item overview recorded.');
  const abilities=await itemValue(d.abilities,c),properties=await itemValue(d.properties,c);
  html+=section('Overview',overview+(abilities?'<h3>Item Abilities</h3>'+abilities:'')+(properties?fold('Properties',properties):''));
- // Do not re-derive the holder. The prior pinned custody model handles
- // uncertainty, party receipt and explicit confirmation without a transfer date.
+ // Current State mirrors the combined native ownership panel. Stored
+ // overrides remain authoritative, while absent leaves use the pinned reducer.
  const state=record(d.current_state)?d.current_state:{};
- const stored=await fields(c,d,[['Stored holder','current_holder'],['Stored owner','owner'],['Previous holders','previous_holders'],['Stored condition','condition']]);
- const stateFields=await fields(c,state,[['Last known location (item note)','location'],['Condition (item note)','condition'],['Attunement requirement (not attuned to)','attunement'],['Identification / knowledge level (item note)','knowledge_level'],['Identification (item note)','identification'],['Active powers (item note)','active_powers']]);
- const extras=Object.fromEntries(Object.entries(state).filter(([k,v])=>!['location','condition','attunement','knowledge_level','identification','active_powers'].includes(k)&&itemKnown(v)));
- const storedAttunement=itemKnown(d.attunement)&&!itemKnown(state.attunement)?'<div class="entity-field"><span>Attunement requirement (not attuned to)</span><div>'+await itemValue(d.attunement,c)+'</div></div>':'';
- const noteState=stored+stateFields+storedAttunement;
- const storedBody=noteState||Object.keys(extras).length?'<p>Item-note reference. These are not dated Tracking movements; an attunement requirement does not identify the person attuned.</p><div class="entity-detail-grid">'+noteState+'</div>'+await itemValue(extras,c):'';
- // Earlier notes remain as reference rather than new events. Exact same-date
- // milestones already represented by Tracking are omitted, distinct ones kept.
+ const pinned=tracking.current;
+ const currentHolder=pinned?.holderDiffers?'Held for review':Object.hasOwn(d,'current_holder')?d.current_holder??'[Unknown]':pinned?.custody.status==='holder'&&pinned.custody.holder?'[['+pinned.custody.holder+']]':pinned?.custody.text||'[Unknown]';
+ const location=Object.hasOwn(state,'location')?state.location??'[Unknown]':stateText(pinned?.states.location);
+ const attunement=itemKnown(state.attunement_status)?state.attunement_status:stateText(pinned?.states.attunement)==='[Unknown]'&&['not required','not_required','none','no','not applicable'].includes(itemText(state.attunement).toLowerCase())?'Not Required':stateText(pinned?.states.attunement);
+ const compactState=await line(c,'Current Holder',currentHolder)+await line(c,'Last Known Location',location)+await line(c,'Attunement Status',attunement)+(pinned?.holderDiffers?'<div class="item-review">'+await line(c,'Stored holder',d.current_holder)+await line(c,'Last confirmed Tracking holder',pinned.custody.holder?'[['+pinned.custody.holder+']]':pinned.custody.text)+'</div>':'');
  const history=record(d.ownership_history)?d.ownership_history:undefined;
  const holderRows=history?array(history.holders).filter(record):[];
- let ownership='';
+ let discoveryLine='',ownershipRows='';
  if(history){
   const discovery=record(history.discovered_by)?history.discovered_by:undefined;
-  if(discovery){let desc=await fields(c,discovery,[['Discovered by','who'],['Where','where'],['During','during']]);if(desc)ownership+='<h3>Discovery reference</h3><div class="entity-detail-grid">'+desc+'</div>';}
-  if(holderRows.length){
-   ownership+='<h3>Earlier recorded holders (undated)</h3><ul>';
-   for(const h of holderRows){ownership+='<li>'+await c.value(h.holder)+(itemKnown(h.notes)?' — '+await c.value(h.notes):'')+'</li>';}
-   ownership+='</ul>';
+  if(discovery&&[discovery.who,discovery.where,discovery.during].some(itemKnown))discoveryLine=await line(c,'Discovered by',[itemKnown(discovery.who)?discovery.who:'[Unknown]',itemKnown(discovery.where)?'in '+discovery.where:'',itemKnown(discovery.during)?'during '+discovery.during:''].filter(Boolean).join(' '));
+  for(const h of holderRows){
+   if(sameActor(c,h.holder,currentHolder)||!itemKnown(h.holder)&&!itemKnown(h.notes))continue;
+   ownershipRows+='<li>'+(itemKnown(h.holder)?await inline(c,h.holder):'')+(itemKnown(h.notes)?(itemKnown(h.holder)?': ':'')+await inline(c,h.notes):'')+'</li>';
   }
-  const extra=Object.fromEntries(Object.entries(history).filter(([k,v])=>!['discovered_by','holders'].includes(k)&&itemKnown(v)));ownership+=await itemValue(extra,c);
- }else if(itemKnown(d.ownership_history))ownership=await itemValue(d.ownership_history,c);
- if(m.ownershipReferences.length){ownership+='<h3>Other imported ownership references (not transfers)</h3><ul>';for(const row of m.ownershipReferences)ownership+='<li>'+await c.value(itemNarrative(row))+'</li>';ownership+='</ul>';}
+ }
+ // Dated confirmed movements are separate from undated ownership references.
+ const shown=new Set(holderRows.map(h=>itemNorm(h.holder)+'|'+itemNorm(h.notes)));
+ for(const g of m.groups)for(const row of g.rows){
+  if(row.path.includes('/9 - Historical Records/')||row.field!=='inventory_log'||row.record.certainty!=='confirmed'||!engine.isItemCustodyMovement(row.record))continue;
+  const rec=row.record,holder=rec.to_holder??rec.from_holder;
+  const notes=itemText(rec.details).replace(/^Holder:[^\r\n]*(?:\r?\n|$)/i,'').replace(/^Notes:\s*/i,'')||itemText(rec.custody);
+  const key=itemNorm(holder)+'|'+itemNorm(notes);if(shown.has(key)||!itemKnown(notes))continue;shown.add(key);
+  ownershipRows+='<li>'+(itemKnown(holder)?await inline(c,holder)+': ':'')+await inline(c,notes)+'</li>';
+ }
+ const ownership=discoveryLine+(ownershipRows?'<ul>'+ownershipRows+'</ul>':muted('No further ownership history recorded.'));
  let earlier='';
  if(m.legacyTimeline.length){earlier='<ul>';for(const row of m.legacyTimeline)earlier+='<li>'+(row.date?esc(formatDate(row.date))+' · ':'Date not established · ')+await itemValue(row.value,c)+'</li>';earlier+='</ul>';}
- html+=section('Current State',tracking.state+fold('Recorded Item-note State',storedBody)+fold('Further Ownership History',ownership),'cyan');
+ html+=section('Current State','<div class="item-custody">'+compactState+fold('Further Ownership History',ownership)+'</div>','cyan');
  // Explicit, same-campaign inventory movements, item state, milestones and
  // related-item scenes only. No generic entity context/reference dump.
  html='<div class="character-profile-stack">'+html+'</div>';
- const groups=(await Promise.all(m.groups.map(g=>renderGroup(note,g,c)))).join('');
+ const groups=(await Promise.all(m.groups.map(g=>renderGroup(note,g,c,currentHolder)))).join('');
  const counts=new Map<string,number>();for(const g of m.groups)for(const key of groupCategories(g))counts.set(key,(counts.get(key)??0)+1);
  const filters='<div class="timeline-toolbar"><div class="timeline-filters"><button type="button" data-quest-filter="all" aria-pressed="true">All ('+m.groups.length+')</button>'+[...counts.entries()].map(([key,n])=>'<button type="button" data-quest-filter="'+esc(key)+'" aria-pressed="false">'+esc(labels[key]??human(key))+' ('+n+')</button>').join('')+'</div></div>';
  html+=section('Significant Activity',(groups?'<div data-quest-filter-group>'+filters+'<table class="quest-history-table item-activity-table"><thead><tr><th>Session Date / Chapter</th><th>Activity</th><th>Details</th></tr></thead><tbody>'+groups+'</tbody></table></div>':muted('No significant dated item activity recorded.'))+fold('Earlier Item-note timeline (retained reference)',earlier));

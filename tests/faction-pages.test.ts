@@ -35,14 +35,14 @@ test('faction activity is exact and grouped by session, with distinct roles and 
  assert.doesNotMatch(h.activity+h.involvement+h.relationships,/REVERSE_SENTINEL|UNRELATED_EVENT|WRONG_DAY|NO_FACTION_LINK|SECRET_ACTOR|DUPLICATE_A|DUPLICATE_B|HIDDEN_SENTINEL|SNAPSHOT_SENTINEL/);
  assert.ok(d.some(d=>d.code==='CORE_FACTION_DUPLICATE_RECORD'));
 });
-test('faction profile distinguishes stored members and direct character affiliations from mere connections and hides secret details in a DM disclosure',async()=>{
- const note={...f,data:{...f.data,summary:'Exact overview',faction_identity:[{label:'Purpose',text:'Exact identity'}],assets_capabilities:{political_leverage:'Exact leverage'},faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture'}],rumors_secrets_hooks:{external_knowledge:['Public context'],internal_secrets:['Secret context'],plot_hooks:['Hook']},timeline:['Dated stored history'],npc_events:{'[[Meeting]]':{summary:'Stored event'}}}};
+test('faction profile distinguishes stored members and direct character affiliations from mere connections and shows eligible lore without a private-DM disclosure',async()=>{
+ const note={...f,data:{...f.data,summary:'Exact overview',faction_identity:[{label:'Purpose',text:'Exact identity'}],assets_capabilities:{political_leverage:'Exact leverage'},faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture'}],rumors_secrets_hooks:{external_knowledge:['Public context'],internal_secrets:['Secret context',{label:'HIDDEN_SECRET_SENTINEL',text:'restricted',dm_only:true}],plot_hooks:['Hook']},timeline:['Dated stored history'],npc_events:{'[[Meeting]]':{summary:'Stored event'}}}};
  const c:EntityPageContext={value:async x=>JSON.stringify(x??''),image:async()=>'',markdown:async x=>x,notes:v,resolve:r=>r==='Guild'?f:undefined,dateLink:(x,label)=>'<a href="'+x.slug+'.html">'+label+'</a>',diagnostic:()=>{}};
  const h=await renderFaction(note,'> Authored tail',c,{activity:'Exact activity',involvement:'Exact role',relationships:'Exact relationship',overview:''});
  for(const s of ['Exact overview','Exact identity','Exact leverage','Hero','Stored posture','Public context','Secret context','Dated stored history','Stored event','Exact activity','Exact role','Exact relationship'])assert.match(h,new RegExp(s));
  assert.doesNotMatch(h,/Authored tail|Additional authored faction notes/);
  assert.match(h,/Known members \(faction note\)/);assert.match(h,/Affiliations recorded on character notes/);
- assert.match(h,/<details class="faction-extra"><summary>Private DM reference/);assert.doesNotMatch(h,/other.html|secret.html/);
+ assert.match(h,/class="entity-section character-card theme-yellow faction-lore"/);assert.doesNotMatch(h,/Private DM reference|HIDDEN_SECRET_SENTINEL|other.html|secret.html/);
 });
 test('unrecognized faction template and explicitly approved public Core export fail closed',async()=>{
  const fence=String.fromCharCode(96).repeat(3),body=fence+'meta-bind-embed\n[[Faction Body]]\n'+fence;

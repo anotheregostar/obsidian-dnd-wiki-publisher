@@ -6,6 +6,7 @@ import type {EntityPageContext} from './entity-pages.js';
 import {renderCarousel} from '../ui/carousel.js';
 import {renderNativeInfobox} from '../ui/native-infobox.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
+import {inlineChapter,timelineActions} from '../ui/session-layout.js';
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const known=(v:unknown)=>v!=null&&v!==''&&(!Array.isArray(v)||v.length>0)&&(!record(v)||Object.keys(v).length>0)&&!(typeof v==='string'&&/^\[?(?:unknown|none|n\/a)\]?\.?$/i.test(v.trim()));
 const section=(title:string,html:string,theme='blue')=>'<section class="entity-section npc-section character-card theme-'+theme+'"><h2>'+title+'</h2>'+html+'</section>';
@@ -20,7 +21,7 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
  const fields=async(obj:Metadata,pairs:[string,string][])=>'<div class="entity-detail-grid">'+(await Promise.all(pairs.map(([label,key])=>field(label,obj[key])))).join('')+'</div>';
  const session=(date:string)=>c.notes.find(n=>n.data.campaign===d.campaign&&n.data.session_date===date&&String(n.data.type).toLowerCase()==='sessionsummary'&&n.path==='1-Campaigns/'+d.campaign+'/1 - Session Summaries/'+date+'/'+d.campaign+' '+date+' Session Summary.md');
  const dateLink=(date:string)=>{const n=session(date);return n?c.dateLink(n,formatDate(date)):esc(formatDate(date));};
- const dateChapter=async(date:string)=>dateLink(date)+(known(session(date)?.data.chapter)?'<div class="journal-chapter">'+await c.value(session(date)?.data.chapter)+'</div>':'');
+ const dateChapter=async(date:string)=>dateLink(date)+(known(session(date)?.data.chapter)?'<div class="journal-chapter">'+await inlineChapter(session(date)?.data.chapter,c.value)+'</div>':'');
  const detailKeys=[['Summary','summary'],['Recorded detail','text'],['Description','description'],['Interaction','interaction'],['Details','details'],['Recorded role','role'],['Development','development'],['Update','update'],['Outcome','outcome'],['Outcome','immediate_outcome'],['Relationship change','relationship_change'],['Relationship changes','relationship_changes'],['Relationship change','change'],['Relationship status','relationship_status'],['Relationship description','relationship_description'],['Explicit location','location'],['Other locations','locations'],['Recorded participants','participants'],['Characters','characters'],['Related event','related_event'],['Related events','related_events'],['Related quests','related_quests']];
  const values=(v:unknown):unknown[]=>Array.isArray(v)?v.flatMap(values):known(v)?[v]:[];
  const keyOf=(v:unknown)=>npcTextIdentity(v)||(record(v)?JSON.stringify(v):typeof v==='number'||typeof v==='boolean'?String(v):'');
@@ -55,7 +56,7 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
  let status='<div class="entity-detail-grid">';
  for(const x of m.status)status+='<div class="entity-field"><span>'+esc(x.label)+'</span><div>'+await c.value(x.value)+'</div></div>';
  html+=section('Current status',status+'</div>','green');
- let timeline='<div class="character-timeline" data-character-timeline><div class="timeline-toolbar"><div class="timeline-filters"><button type="button" data-timeline-filter="all" aria-pressed="true">All sessions</button>'+m.scenes.map(day=>'<button type="button" data-timeline-filter="'+esc(day.date)+'" aria-pressed="false">'+esc(day.date)+'</button>').join('')+'</div><div class="timeline-actions"><button type="button" data-timeline-expand>Expand all</button><button type="button" data-timeline-collapse>Collapse all</button></div></div>';
+ let timeline='<div class="character-timeline" data-character-timeline><div class="timeline-toolbar"><div class="timeline-filters"><button type="button" data-timeline-filter="all" aria-pressed="true">All sessions</button>'+m.scenes.map(day=>'<button type="button" data-timeline-filter="'+esc(day.date)+'" aria-pressed="false">'+esc(day.date)+'</button>').join('')+'</div></div>';
  for(const day of m.scenes){
   let rows='';
   for(const {scene:s} of day.entries){
@@ -65,7 +66,7 @@ export async function renderCoreNpc(note:ProjectedNote,tail:string,c:EntityPageC
   }
   const receiver=c.notes.find(n=>n.data.campaign===d.campaign&&n.data.session_date===day.date&&String(n.data.type).toLowerCase()==='sessionsummary');
   const chapter=receiver?.data.chapter;
-  timeline+='<div class="npc-timeline-day character-timeline-day" data-timeline-date="'+esc(day.date)+'"><div class="timeline-date">'+dateLink(day.date)+(known(chapter)?'<div>'+await c.value(chapter)+'</div>':'')+'</div><div class="session-entry-list">'+rows+'</div></div>';
+  timeline+='<div class="npc-timeline-day character-timeline-day" data-timeline-date="'+esc(day.date)+'"><div class="timeline-session-heading"><span class="timeline-session-label">'+dateLink(day.date)+(known(chapter)?'<span class="pc-timeline-chapter"> · '+await inlineChapter(chapter,c.value)+'</span>':'')+'</span>'+timelineActions+'</div><div class="session-entry-list">'+rows+'</div></div>';
  }
  html+=section('Timeline summary',m.scenes.length?timeline+'</div>':empty('No explicit dated scenes recorded for this NPC.'));
  const eventGroup=async(g:NpcEventGroup)=>{

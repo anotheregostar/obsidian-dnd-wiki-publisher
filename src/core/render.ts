@@ -163,6 +163,15 @@ export class Renderer {
   async markdown(source:string,note:ProjectedNote,stack:string[],allowCoreBlocks=false,profilePreview=false):Promise<string> {
     if(/<%|\b(?:INPUT|VIEW)\[/.test(source))fail('UNSUPPORTED_DYNAMIC_CONTENT');
     const md=new MarkdownIt({html:false,linkify:false,typographer:false});
+    // Obsidian authors sometimes put a literal HTML line break in a Markdown
+    // quotation. Interpret only this attribute-free token; arbitrary HTML
+    // stays disabled, escaped and sanitized, including breaks with attributes.
+    md.inline.ruler.before('html_inline','safe-note-line-break',(state,silent)=>{
+      const match=/^<br\s*\/?>/i.exec(state.src.slice(state.pos));
+      if(!match)return false;
+      if(!silent)state.push('hardbreak','br',0);
+      state.pos+=match[0].length;return true;
+    });
     md.inline.ruler.before('link','wiki',(state,silent)=>{
       const m=state.src.slice(state.pos).match(/^(!?)\[\[([^\]\n]+)\]\]/);
       if(!m)return false;

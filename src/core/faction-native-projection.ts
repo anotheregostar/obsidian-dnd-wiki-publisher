@@ -1,9 +1,19 @@
 import {array,record,type Note,type Metadata,type ProjectedNote} from './model.js';
 import {basename,dateKey,linkTarget} from './chronology.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
+import relationships from '../vendor/campaign-core/entity-activity-index/relationships.js';
+import nativePresentation from '../vendor/campaign-core/entity-inline-editor/relationship-presentation.js';
+import type {CoreRow} from '../vendor/campaign-core/entity-activity-index/engine.js';
+import type {Counterpart,DatedGroup,PresentedGroup} from '../vendor/campaign-core/entity-inline-editor/relationship-presentation.js';
+
+// The vendored runtime supports this faction reconciliation option, while its
+// original declaration only described the five-argument NPC variant.
+type FactionRelationship=PresentedGroup & {datedDescription?:string};
+const reconcile=nativePresentation.projectReadOnly as (groups:DatedGroup[],fm:Metadata,resolve:(v:unknown)=>Counterpart|undefined,path:string,preferences:Metadata,options:{factionReconcile:boolean})=>FactionRelationship[];
 
 const lower=(v:unknown)=>String(v??'').trim().toLowerCase();
 const text=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()&&!/^(?:\[?(?:unknown|none)\]?|—|-|missing)$/i.test(v.trim());
+const visibleRecord=(v:unknown):boolean=>Array.isArray(v)?v.every(visibleRecord):record(v)?policy.isPublicRecord(v)&&lower(v.visibility)!=='hidden'&&(!record(v.wiki)||lower(v.wiki.visibility)!=='hidden')&&Object.values(v).every(visibleRecord):true;
 const publicNote=(n:Note)=>policy.isPublicRecord(n.data)&&(!n.data.wiki || record(n.data.wiki)&&n.data.wiki.visibility!=='hidden');
 const date=(v:unknown)=>typeof v==='string'&&dateKey(v)===v?v:undefined;
 const stripDate=(s:string)=>s.replace(/^\s*(?:>\s*)*[-*]\s+\*\*\d{4}-\d{2}-\d{2}(?:\s*\/[^*\r\n]+)?\*\*:\s*/,'');
@@ -19,7 +29,7 @@ export interface FactionRole {date:string;actor:ProjectedNote;text:string;event?
 export interface FactionProjection {
  overview?:{value:unknown;date?:string};groups:{date:string;primary:FactionAccount;additional:FactionAccount[]}[];
  references:FactionAccount[];archive:FactionAccount[];roles:{actor:ProjectedNote;actions:FactionRole[]}[];
- diagnostics:string[];
+ relationships:FactionRelationship[];diagnostics:string[];
 }
 
 const canonicalFolders:Record<string,string[]>={faction:['8 - Factions'],event:['7 - Events'],quest:['4 - Quests'],npc:['3 - NPC Summaries (Player Facing)'],pc:['2 - The Party'],player:['2 - The Party'],character:['2 - The Party']};
@@ -109,7 +119,7 @@ const linkedDate=(r:Metadata)=>{
 };
 export function projectFaction(note:ProjectedNote,owners:Iterable<Note>,visible:ProjectedNote[]):FactionProjection{
  const campaign=String(note.data.campaign??''),resolve=factionResolver(note,visible),match=(v:unknown)=>resolve(v,['faction'],true)?.path===note.path;
- const diagnostics=new Set<string>(),accounts:FactionAccount[]=[],references:FactionAccount[]=[],archive:FactionAccount[]=[],roles:FactionRole[]=[];
+ const diagnostics=new Set<string>(),accounts:FactionAccount[]=[],references:FactionAccount[]=[],archive:FactionAccount[]=[],roles:FactionRole[]=[],relationshipRows:CoreRow[]=[];
  const candidates=[...owners].filter(o=>{const d=date(o.data.session_date);return d&&o.data.campaign===campaign&&o.data.type==='sessiontracking'&&o.path==='1-Campaigns/'+campaign+'/1 - Session Summaries/'+d+'/'+campaign+' '+d+' Session Tracking.md'&&publicNote(o);});
  const ownerCounts=new Map<string,number>();for(const o of candidates){const day=String(o.data.session_date);ownerCounts.set(day,(ownerCounts.get(day)??0)+1);}
  const canonical=candidates.filter(o=>ownerCounts.get(String(o.data.session_date))===1).sort((a,b)=>String(a.data.session_date).localeCompare(String(b.data.session_date)));
@@ -117,7 +127,7 @@ export function projectFaction(note:ProjectedNote,owners:Iterable<Note>,visible:
   const list=array(o.data[k]),ids=new Map<string,number>();
   for(const r of list)if(record(r)&&typeof r.id==='string'&&r.id.trim())ids.set(r.id,(ids.get(r.id)??0)+1);
   return list.flatMap((v,index)=>{
-   if(!record(v)||!policy.isSessionRecord(v,String(o.data.session_date))||v.event_date&&v.event_date!==o.data.session_date)return [];
+   if(!record(v)||!visibleRecord(v)||!policy.isSessionRecord(v,String(o.data.session_date))||v.event_date&&v.event_date!==o.data.session_date)return [];
    if(typeof v.id==='string'&&(ids.get(v.id)??0)>1){if(match(v.entity)||array(v.related_factions).some(match))diagnostics.add('FACTION_DUPLICATE_RECORD');return [];}
    return [{v,index}];
   });
@@ -125,6 +135,12 @@ export function projectFaction(note:ProjectedNote,owners:Iterable<Note>,visible:
  let overview:FactionProjection['overview'];
  for(const owner of canonical){
   const day=String(owner.data.session_date),details=dated(owner,'entity_details');
+  // Same exact, unique dated owners as the native directional reducer.
+  for(const [field,rows] of [['entity_details',details],['npc_relationships',dated(owner,'npc_relationships')]] as const){
+   for(const {v:r,index} of rows){const source=field==='entity_details'?r.entity:r.npc;if(!match(source)||(field==='entity_details'&&lower(r.section)!=='relationship')||!text(r.id))continue;
+    relationshipRows.push({campaign,date:day,owner:'sessiontracking',field,kind:'relationship',id:r.id,index,path:owner.path,refs:[],label:'',summary:'',record:r});
+   }
+  }
   const directEvents=new Set<string>();
   for(const k of ['entity_details','entity_activity','timeline_beats','entity_summary_updates','session_entity_mentions']){
    for(const {v:r,index} of dated(owner,k)){
@@ -193,5 +209,9 @@ export function projectFaction(note:ProjectedNote,owners:Iterable<Note>,visible:
   if(!group.actions.some(a=>a.date===action.date&&key(a.text,resolve)===key(action.text,resolve)&&(!a.event||!action.event||a.event.path===action.event.path)))group.actions.push(action);
   actors.set(action.actor.path,group);
  }
- return {overview:overview??(text(note.data.summary)||Array.isArray(note.data.summary)?{value:note.data.summary}:text(note.data.description)?{value:note.data.description}:undefined),groups:result,references:dedup(references.sort(ordering),resolve),archive:dedup(archive,resolve),roles:[...actors.values()].sort((a,b)=>a.actor.title.localeCompare(b.actor.title)),diagnostics:[...diagnostics]};
+ const relResolve=(ref:unknown)=>{const n=resolve(ref,['faction','npc','player','pc','character'],true);return n?{path:n.path,basename:basename(n.path)}:undefined;};
+ const datedRelations=relationships.aggregate(relationshipRows,{campaign,sourcePath:note.path,resolve:relResolve});
+ const manual={...note.data,faction_relationships:array(note.data.faction_relationships).filter(visibleRecord),npc_relationships:record(note.data.npc_relationships)?Object.fromEntries(Object.entries(note.data.npc_relationships).filter(([,v])=>visibleRecord(v))):undefined};
+ const relationGroups=reconcile(datedRelations,manual,relResolve,note.path,{}, {factionReconcile:true});
+ return {overview:overview??(text(note.data.summary)||Array.isArray(note.data.summary)?{value:note.data.summary}:text(note.data.description)?{value:note.data.description}:undefined),groups:result,references:dedup(references.sort(ordering),resolve),archive:dedup(archive,resolve),roles:[...actors.values()],relationships:relationGroups,diagnostics:[...diagnostics]};
 }

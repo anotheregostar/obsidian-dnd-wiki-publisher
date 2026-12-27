@@ -59,6 +59,15 @@ test('unknown JS, authoring expressions and anchors fail',async()=>{
 test('raw HTML cannot execute',async()=>{
  const r=await build(new MemoryVault({[p('a')]:md({wiki:policy()},'<script>alert(1)</script> [click](javascript:alert(1))')}),{audience:'players',notes:[p('a')]});assert.doesNotMatch(strings(r.files),/<script>|href="javascript:/);
 });
+test('attribute-free HTML line breaks render safely in quoted Markdown without enabling raw HTML',async()=>{
+ const body='> Example first line <br>\n> Example second line <BR />\n> Final line\n\n<script>alert(1)</script> <br onclick="alert(1)"> '+String.fromCharCode(96)+'<br>'+String.fromCharCode(96);
+ const r=await build(new MemoryVault({[p('a')]:md({wiki:policy()},body)}),{audience:'players',notes:[p('a')]});
+ const html=Buffer.from(r.files.get('a.html')??new Uint8Array()).toString();
+ const output=html||strings(r.files);
+ assert.match(output,/Example first line\s*<br\s*\/?>(?:\s|\n)*Example second line\s*<br\s*\/?>(?:\s|\n)*Final line/);
+ assert.doesNotMatch(output,/<script>alert\(1\)|<br onclick=/);
+ assert.match(output,/<code>&lt;br&gt;<\/code>/);
+});
 test('asset approvals, metadata stripping, hashed names and determinism',async()=>{
  const image=await sharp({create:{width:2,height:2,channels:3,background:'#123456'}}).withExif({IFD0:{ImageDescription:'EXIF_SECRET'}}).jpeg().toBuffer();
  const secret=await sharp({create:{width:2,height:2,channels:3,background:'#ff0000'}}).png().toBuffer();

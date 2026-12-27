@@ -2,6 +2,7 @@ import {array,record,type Metadata,type ProjectedNote} from '../core/model.js';
 import {basename,dateKey,formatDate,linkTarget} from '../core/chronology.js';
 import {renderCarousel} from '../ui/carousel.js';
 import {journalListHtml} from '../ui/journal-list.js';
+import {inlineChapter} from '../ui/session-layout.js';
 import {renderNativeInfobox} from '../ui/native-infobox.js';
 import {extractLegacyBody} from '../core/legacy-body.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
@@ -30,13 +31,13 @@ async function authored(source:string,c:EntityPageContext,label:string){
 export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tabs?:{timeline:string;relationships:string;backstory:string;render:(journals:string)=>string}){
  const d=note.data,body=extractLegacyBody(note.body);
  let image='';
- if(body.images.length===1)image=await c.image(body.images[0]);
+ if(nonempty(d.primary_image)||array(d.alternate_images).some(record))image=await renderCarousel(note,c);
+ else if(body.images.length===1)image=await renderCarousel({...note,data:{...d,primary_image:body.images[0]}},c);
  else if(body.images.length>1)c.diagnostic('CHARACTER_PORTRAIT_AMBIGUOUS');
- else if(nonempty(d.primary_image))image=array(d.alternate_images).some(record)?await renderCarousel(note,c):await c.image(d.primary_image);
  const details=await fields(d,[['Race','race'],['Class','class'],['Level','level'],['Age','age'],['Age group','age_group'],['Gender','gender'],['Status','status'],['Alignment','alignment'],['Role','role'],['Titles','titles'],['Affiliations','affiliations']],c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):profile(image,details);
  if(tabs){
-  const overview=(nonempty(d.profile_epithet)?'<p class="pc-epithet">'+await c.value(d.profile_epithet)+'</p>':'')+await c.value(d.summary)+(nonempty(d.backstory_summary)?'<h3>Background</h3>'+await c.value(d.backstory_summary):'');
+  const overview=(nonempty(d.profile_epithet)?'<h3 class="pc-epithet">'+(await c.value(d.profile_epithet)).replace(/^<p>|<\/p>\s*$/g,'')+'</h3>':'')+await c.value(d.summary)+(nonempty(d.backstory_summary)?'<h3>Background</h3>'+await c.value(d.backstory_summary):'');
   html+=section('Character overview',overview);
  }else {if(nonempty(d.summary))html+=section('Character overview',await c.value(d.summary));html+=await authored(note.body,c,'Character notes and backstory');}
  if(!c.nativeInfobox)html+=section('Related campaign notes','<div class="entity-link-grid">'+await fields(d,relatedKeys,c)+'</div>');
@@ -60,7 +61,7 @@ export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tab
    const date=dateKey(n.data.session_date)!;
    const session=c.notes.find(q=>q.data.campaign===d.campaign&&String(q.data.type).toLowerCase()==='sessionsummary'&&dateKey(q.data.session_date)===date);
    const chapter=session?.data.chapter??n.data.chapter;
-   rows.push('<tr><th scope="row"><div>'+c.dateLink(session??n,formatDate(date))+'</div>'+(nonempty(chapter)?'<div class="journal-chapter">'+await c.value(chapter)+'</div>':'')+'</th><td>'+await c.value(n.data.summary)+'</td></tr>');
+   rows.push('<tr><th scope="row"><div>'+c.dateLink(session??n,formatDate(date))+'</div>'+(nonempty(chapter)?'<div class="journal-chapter">'+await inlineChapter(chapter,c.value)+'</div>':'')+'</th><td>'+await c.value(n.data.summary)+'</td></tr>');
   }
   journalHtml=section('Player journals',journalListHtml(rows,true));
  }
@@ -95,11 +96,13 @@ export async function renderFaction(note:ProjectedNote,tail:string,c:EntityPageC
  html+=section('Significant faction activity',tracking.activity);
  html+=section('NPC / PC involvement',tracking.involvement);
  const lore=record(d.rumors_secrets_hooks)?d.rumors_secrets_hooks:undefined;
- if(lore){
-  const external=nonempty(lore.external_knowledge)?'<h3>Recorded external knowledge</h3>'+await c.value(lore.external_knowledge):'';
-  const secrets=nonempty(lore.internal_secrets)?'<h3>Internal secrets</h3>'+await c.value(lore.internal_secrets):'';
-  const hooks=nonempty(lore.plot_hooks)?'<h3>Plot hooks</h3>'+await c.value(lore.plot_hooks):'';
-  if(external||secrets||hooks)html+=section('Rumors, secrets and hooks',external+(secrets||hooks?'<details class="faction-extra"><summary>Private DM reference: secrets and hooks</summary>'+secrets+hooks+'</details>':''));
+ if(lore&&!policy.isHidden(lore)&&lore.visibility!=='hidden'){
+  const visible=(v:unknown):unknown=>Array.isArray(v)?v.map(visible).filter(nonempty):record(v)?policy.isHidden(v)||v.visibility==='hidden'?undefined:Object.fromEntries(Object.entries(v).filter(([k])=>!['private','dm_only','visibility','draft','mycontainer'].includes(k)).map(([k,value])=>[k,visible(value)]).filter(([,value])=>nonempty(value))):v;
+  let loreBody='';
+  for(const [label,key] of [['Internal Secrets','internal_secrets'],['External Knowledge','external_knowledge'],['Plot Hooks','plot_hooks']]){
+   const v=visible(lore[key]);if(nonempty(v))loreBody+='<h3>'+label+'</h3>'+await c.value(v);
+  }
+  if(loreBody)html+='<section class="entity-section character-card theme-yellow faction-lore"><h2>Rumors, Secrets &amp; Hooks</h2>'+loreBody+'</section>';
  }
  const timeline=nonempty(d.timeline)?'<details class="session-entry"><summary><span class="session-entry-title">Stored faction timeline</span></summary><div class="session-entry-inner">'+await c.value(d.timeline)+'</div></details>':'';
  let events='';
@@ -149,26 +152,29 @@ export async function renderItem(note:ProjectedNote,tail:string,c:EntityPageCont
 
  return html;
 }
-export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPageContext,projectedHistory?:string){
+export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPageContext,projectedHistory?:{encounters:string;discoveries:string;overview?:string}){
  const d=note.data;
  const details=await fields(d,[['Status','status'],['Terrain','terrain_type'],['Climate','climate'],['Size / scope','size_scope'],['Type','location_type'],['Subtype','location_subtype'],['Region','region'],['Within','location_container'],['Population','population'],['Ruling power','ruling_power'],['Dominant inhabitants','dominant_inhabitants'],['Known factions','known_factions'],['Primary factions','primary_factions'],['Resources','key_resources']],c);
  const image=await renderCarousel(note,c);let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):profile(image,details);
+ const known=(v:unknown)=>nonempty(v)&&!(typeof v==='string'&&/^\[?(?:unknown|none)\]?$/i.test(v.trim()));
  const seen=new Set<string>();
- for(const [label,key] of [['Overview','summary'],['General description','general_description'],['Description','description']]){
-  const v=d[key];if(!nonempty(v))continue;
-  const fingerprint=JSON.stringify(v);if(seen.has(fingerprint))continue;seen.add(fingerprint);html+=section(label,await c.value(v));
- }
+ const part=async(label:string,v:unknown)=>{if(!known(v))return '';const fingerprint=JSON.stringify(v);if(seen.has(fingerprint))return '';seen.add(fingerprint);return '<h3>'+label+'</h3>'+await c.value(v);};
+ let overview=await part('Current Overview',projectedHistory?.overview??d.summary);
+ overview+=await part('General Overview',known(d.general_description)?d.general_description:d.description);
  const description=record(d.physical_description)?d.physical_description:undefined;
- if(description){let features='';for(const [label,key] of [['Sensory details','sensory_details'],['Points of interest','points_of_interest']])if(nonempty(description[key]))features+='<h3>'+label+'</h3>'+await c.value(description[key]);html+=section('Physical Features',features);}else if(nonempty(d.physical_description))html+=section('Physical Features',await c.value(d.physical_description));
+ if(description){let features='';for(const [label,key] of [['Sensory Details','sensory_details'],['Points of Interest','points_of_interest']])if(known(description[key]))features+='<li><strong>'+label+':</strong>'+await c.value(description[key])+'</li>';if(features)overview+='<h3>Physical Features</h3><ul>'+features+'</ul>';}else if(known(d.physical_description))overview+='<h3>Physical Features</h3>'+await c.value(d.physical_description);
+ const safeTitle=String(note.title).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]!));
+ html+='<div class="character-profile-stack">'+(overview?'<section class="entity-section character-card location-overview"><h2>'+safeTitle+'</h2>'+overview+'</section>':'');
  const lore=record(d.history_lore)?d.history_lore:undefined;
- if(lore){let content='';for(const [label,key] of [['Established Background','known_history'],['Rumors and Legends','rumors_legends'],['Recorded local context','current_events']])if(nonempty(lore[key]))content+='<h3>'+label+'</h3>'+await c.value(lore[key]);html+=section('History &amp; Lore',content);}else if(nonempty(d.history_lore))html+=section('History &amp; Lore',await c.value(d.history_lore));
+ let loreBody='';
+ if(lore){for(const [label,key] of [['Established Background','known_history'],['Rumors and Legends','rumors_legends']])if(known(lore[key]))loreBody+='<h3>'+label+'</h3>'+await c.value(lore[key]);}else if(known(d.history_lore))loreBody=await c.value(d.history_lore);
+ if(loreBody)html+='<section class="entity-section character-card theme-cyan location-lore"><h2>History &amp; Lore</h2>'+loreBody+'</section>';
  const sub=await fields(d,[['Sub-locations','sub_locations'],['Notable locations','notable_locations'],['Notable NPCs','notable_npcs'],['Notable items','notable_items'],['Notable events','notable_events'],...relatedKeys],c);
  if(!c.nativeInfobox&&sub)html+=section('Related campaign notes','<div class="entity-link-grid">'+sub+'</div>');
- const historical:[string,string][]=[['Encounters and events','encounters_events'],['Player discoveries','player_discoveries'],['Stored discovery records','eai_discoveries'],['Stored encounter records','eai_encounters'],['Stored timeline','timeline']];
- let legacy='';
- if(projectedHistory===undefined)for(const [label,key] of pairs(d,historical))legacy+='<details class="session-entry"><summary><span class="session-entry-title">'+label+'</span></summary><div class="session-entry-inner">'+await c.value(d[key])+'</div></details>';
- if(legacy)html+=section('Stored history and discoveries','<div class="session-entry-list">'+legacy+'</div>');
- if(projectedHistory!==undefined)html+=projectedHistory;
-
+ // Direct callers without the pinned Tracking projector still keep original data.
+ if(projectedHistory===undefined){const historical:[string,string][]=[['Encounters and events','encounters_events'],['Player discoveries','player_discoveries'],['Stored discovery records','eai_discoveries'],['Stored encounter records','eai_encounters'],['Stored timeline','timeline']];let legacy='';for(const [label,key] of pairs(d,historical))legacy+='<details class="session-entry"><summary><span class="session-entry-title">'+label+'</span></summary><div class="session-entry-inner">'+await c.value(d[key])+'</div></details>';if(legacy)html+=section('Stored history and discoveries','<div class="session-entry-list">'+legacy+'</div>');}
+ else html+=projectedHistory.encounters;
+ html+='</div>';
+ if(projectedHistory!==undefined)html+=projectedHistory.discoveries;
  return html;
 }

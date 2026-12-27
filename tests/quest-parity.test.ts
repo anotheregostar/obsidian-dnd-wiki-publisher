@@ -81,3 +81,12 @@ test('Projected quest renderer is three-column native activity/involvement and n
  assert.match(html,/Date unknown/);assert.match(html,/data-quest-filter-group/);assert.match(html,/data-quest-filter="all"/);assert.match(html,/data-quest-key=/);
  assert.doesNotMatch(html,/sentinel|Campaign Core activity \(preview\)|Record type:/i);
 });
+
+test('edited quest note milestones fold only into uniquely correlated same-date source records',()=>{
+ const edited=note('Find Token','quest',{timeline:[date+': Revised wording of the first account',date+': A second distinct milestone',date+': Ambiguous source is preserved',date+': Wrong source is preserved']});
+ const source=(id:string,index:number,text:string,ref='[[Find Token]]')=>own({id,section:'timeline',text,source_basis:'accepted_campaign_note',source_entity_note:ref,source_locator:'timeline['+index+']'});
+ const m=projectQuest(edited,[owner({entity_details:[source('M',0,'Earlier migration wording'),source('A',2,'Ambiguous one'),source('B',2,'Ambiguous two'),source('W',3,'Wrong source migration','[[Other]]')]})],[edited,other,summary]);
+ assert.equal(m.activity.filter(a=>a.text==='Revised wording of the first account').length,0);
+ assert.deepEqual(m.activity.find(a=>a.text==='Earlier migration wording')?.supporting.map(a=>a.text),['Revised wording of the first account']);
+ for(const text of ['A second distinct milestone','Ambiguous source is preserved','Wrong source is preserved'])assert.ok(m.activity.some(a=>a.text===text));
+});

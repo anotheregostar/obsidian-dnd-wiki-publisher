@@ -62,13 +62,40 @@ test('identical dated authored milestone and Tracking copies collapse while unda
  assert.equal(model.groups[0].additional.length,0);
  assert.equal(model.archive[0].date,undefined);
 });
-test('native faction page uses readable labeled sections, actor/date table, explicit membership and unchanged DM disclosure',async()=>{
+test('native faction page uses a unified relationship table, compact activity/role details, explicit membership and visible eligible lore',async()=>{
  const projected={...local,data:{...local.data,known_members:['[[Hero]]'],faction_identity:[{label:'Purpose',text:'Identity prose'}],assets_capabilities:{political_leverage:'Leverage prose'},faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture'}],rumors_secrets_hooks:{external_knowledge:['Public context'],internal_secrets:['Secret context'],plot_hooks:['Plot hook']}}};
  const html=await renderProjectedFaction(projected,'> Authored tail',context,{activity:'GENERIC_ACTIVITY',involvement:'GENERIC_INVOLVEMENT',relationships:'EXACT DIRECTIONAL TRACKING',overview:'OLD OVERVIEW'},[tracks]);
- for(const t of ['Current Overview','Faction Identity','Political Leverage','Identity prose','Leverage prose','Known members','Affiliations recorded','Faction Relationships','Stored posture','EXACT DIRECTIONAL TRACKING','Significant Faction Activity','Development / Outcome','NPC / PC Involvement','Role / Action for this Faction','Additional recorded accounts','Private DM reference: secrets and hooks','Secret context','Public context','Plot hook'])assert.ok(html.includes(t),t);
+ for(const t of ['Current Overview','Faction Identity','Political Leverage','Identity prose','Leverage prose','Known members','Affiliations recorded','Faction Relationships','Stored posture','Related Entity','Relationship Description','Significant Faction Activity','Development / Outcome','NPC / PC Involvement','Role / Action for this Faction','Additional account','Secret context','Public context','Plot hook'])assert.ok(html.includes(t),t);
  assert.doesNotMatch(html,/Authored tail|Additional authored faction notes/);
  assert.match(html,/class="faction-role-row" data-quest-key=/);
  assert.match(html,/class="faction-activity-row"/);
  assert.doesNotMatch(html,/Historical faction-note accounts|Other faction references/);
- assert.doesNotMatch(html,/GENERIC_ACTIVITY|GENERIC_INVOLVEMENT|OLD OVERVIEW|SECRET_ACTOR|NOT_FACTION_ROLE|other\.html|secret\.html|political_leverage/);
+ assert.doesNotMatch(html,/GENERIC_ACTIVITY|GENERIC_INVOLVEMENT|OLD OVERVIEW|EXACT DIRECTIONAL TRACKING|Private DM reference|Related Event account \(not membership\)|SECRET_ACTOR|NOT_FACTION_ROLE|other\.html|secret\.html|political_leverage/);
+});
+
+test('faction relationships reconcile dated and stored identities in one native row; visible lore and compact activity are independent of privacy',async()=>{
+ const second=n('8 - Factions','Second',{type:'faction'});
+ const projected={...faction,data:{...faction.data,faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture',notes:'Stored reference notes'},{target:'[[Second]]',status:'Neutral',nature:'Undated only'},{target:'[[Secret]]',status:'Allied',nature:'WITHHELD_MANUAL',dm_only:true}],rumors_secrets_hooks:{internal_secrets:['Visible internal knowledge',{text:'WITHHELD_LORE',dm_only:true},{text:'WITHHELD_NESTED_HIDDEN',visibility:'hidden'},{text:'Visible body without privacy markers',visibility:'public',private:false,details:[{text:'WITHHELD_DEEP',visibility:'hidden'}]}],external_knowledge:['Visible external knowledge'],plot_hooks:['Visible hooks']}}};
+ const t=owner(d,{entity_details:[
+  {id:'rd',entity:'[[Guild]]',section:'relationship',participant:'[[Rival]]',relationship_change:'description_changed',relationship_description:'Recorded posture',interaction:'Recorded faction interaction',related_event:'[[Meeting]]',outcome:'Recorded outcome'},
+  {id:'leader',entity:'[[Guild]]',section:'relationship',participant:'[[Other]]',relationship_change:'description_changed',relationship_description:'Leader posture',text:'Leader interaction'},
+  {id:'e',entity:'[[Guild]]',section:'event',related_event:'[[Meeting]]',text:'Primary event',outcome:'Event outcome',characters:['[[Hero]]']},
+  {id:'extra',entity:'[[Guild]]',section:'timeline',text:'Supporting milestone'},
+  {id:'role',entity:'[[Guild]]',section:'involvement',participant:'[[Hero]]',text:'Primary actor role'},
+  {id:'erole',entity:'[[Meeting]]',section:'involvement',participant:'[[Hero]]',text:'Repeated event context for [[Guild]]'},
+  {id:'hidden',entity:'[[Guild]]',section:'relationship',participant:'[[Hero]]',interaction:'WITHHELD_RELATION',private:true},
+ ]});
+ const c={...context,notes:[projected,...notes.filter(x=>x.path!==faction.path),second]};
+ const m=projectFaction(projected,[t],c.notes);
+ assert.deepEqual(m.relationships.map(g=>[g.counterpart.basename,g.statusLabel,g.history.length]),[['Other','Unknown',1],['Rival','Neutral',1],['Second','Neutral',0]]);
+ const html=await renderProjectedFaction(projected,'',c,{activity:'',involvement:'',relationships:'UNUSED_GENERIC_RELATIONSHIPS',overview:''},[t]);
+ const relationships=html.split('class="quest-history-table faction-relationship-table"')[1].split('</table>')[0];
+ assert.equal((relationships.match(/<tr>/g)||[]).length,4);
+ for(const text of ['Stored posture','Stored reference notes','Recorded posture','Recorded faction interaction','Leader posture','Undated only'])assert.ok(relationships.includes(text),text);
+ const role=html.split('class="journal-table faction-role-table"')[1].split('</table>')[0]; assert.match(role,/Primary actor role/);assert.doesNotMatch(role,/Repeated event context/);
+ const activity=html.split('class="quest-history-table faction-activity-table"')[1].split('</table>')[0];assert.match(activity,/<details class="faction-inline-details">/);assert.match(activity,/Event outcome/);assert.match(activity,/Supporting milestone/);assert.doesNotMatch(activity,/Characters:|Recorded details/);
+ const lore=html.split('Rumors, Secrets &amp; Hooks')[1].split('</section>')[0];assert.match(lore,/Visible internal knowledge/);assert.match(lore,/Visible external knowledge/);assert.match(lore,/Visible hooks/);assert.doesNotMatch(lore,/<details|visibility|private|WITHHELD_/);
+ const hiddenRoot={...projected,data:{...projected.data,rumors_secrets_hooks:{visibility:'hidden',internal_secrets:['WITHHELD_ROOT']}}};
+ assert.doesNotMatch(await renderProjectedFaction(hiddenRoot,'',c,{activity:'',involvement:'',relationships:'',overview:''},[t]),/WITHHELD_ROOT|Rumors, Secrets/);
+ assert.doesNotMatch(html,/WITHHELD_|UNUSED_GENERIC_RELATIONSHIPS/);
 });

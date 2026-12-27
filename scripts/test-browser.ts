@@ -39,21 +39,24 @@ try {
  page.on('console',msg=>{if(msg.type()==='error'&&msg.text().includes('Content Security Policy'))errors.push(msg.text());});
  await page.goto(url);
  const root=page.locator('.wiki-carousel').first();
- const count=root.locator('.carousel-count');
- await root.locator('.carousel-controls').waitFor({state:'visible'});
+ const count=root.locator('.carousel-count:visible');
+ await root.locator('.carousel-controls:visible').waitFor({state:'visible'});
  assert.equal(await count.textContent(),'1 / 2');
+ const frameBounds=await root.locator('.carousel-frame:visible').boundingBox(),nextBounds=await root.getByRole('button',{name:'Next image',exact:true}).boundingBox(),counterBounds=await count.boundingBox();
+ assert.ok(frameBounds&&nextBounds&&counterBounds&&nextBounds.x>=frameBounds.x&&nextBounds.x+nextBounds.width<=frameBounds.x+frameBounds.width&&counterBounds.y+counterBounds.height<=frameBounds.y+frameBounds.height);
+
  await root.getByRole('button',{name:'Next image',exact:true}).click();assert.equal(await count.textContent(),'2 / 2');
  await root.getByRole('button',{name:'Next image',exact:true}).click();assert.equal(await count.textContent(),'1 / 2');
  await root.getByRole('button',{name:'Previous image',exact:true}).click();assert.equal(await count.textContent(),'2 / 2');
  await root.focus();await page.keyboard.press('Home');assert.equal(await count.textContent(),'1 / 2');
  await page.keyboard.press('ArrowRight');assert.equal(await count.textContent(),'2 / 2');
  await page.keyboard.press('ArrowLeft');assert.equal(await count.textContent(),'1 / 2');
- await root.getByRole('button',{name:'Show image 2',exact:true}).click();assert.equal(await count.textContent(),'2 / 2');
+ await root.focus();await page.keyboard.press('End');assert.equal(await count.textContent(),'2 / 2');
  assert.equal(await page.locator('.wiki-carousel').nth(1).locator('.carousel-count').textContent(),'1 / 1');
- assert.equal(await page.locator('.wiki-carousel').nth(1).getByRole('button',{name:'Previous image',exact:true}).isVisible(),false);
+ assert.equal(await page.locator('.wiki-carousel').nth(1).locator('[data-carousel-prev]').isVisible(),false);
  await root.getByRole('button',{name:'Open fullscreen viewer',exact:true}).click();
  const dialog=page.getByRole('dialog');await dialog.waitFor({state:'visible'});
- assert.equal(await dialog.locator('.carousel-count').textContent(),'2 / 2');
+ assert.equal(await dialog.locator('.carousel-count:visible').textContent(),'2 / 2');
  await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
  assert.equal(await page.locator('.wiki-carousel').count(),2);
  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Open fullscreen viewer');
@@ -82,16 +85,16 @@ try {
   for(const name of await fs.readdir(dir))if(name.endsWith('.html')&&name!=='index.html')candidates.push({name,count:((await fs.readFile(path.join(dir,name),'utf8')).match(/class="carousel-slide"/g)??[]).length});
   candidates.sort((a,b)=>b.count-a.count);
   await page.setViewportSize({width:1280,height:900});await page.goto(pathToFileURL(path.join(dir,candidates[0].name)).href);
-  await page.locator('.carousel-controls').waitFor({state:'visible'});
+  await page.locator('.carousel-controls:visible').waitFor({state:'visible'});
   assert.equal(await page.locator('.carousel-slide').count(),candidates[0].count);
   await page.getByRole('button',{name:'Next image',exact:true}).click();
-  assert.equal(await page.locator('.carousel-count').textContent(),'2 / '+candidates[0].count);
+  assert.equal(await page.locator('.carousel-count:visible').textContent(),'2 / '+candidates[0].count);
   await page.screenshot({path:output+'/real-npc-desktop.png'});
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:output+'/real-npc-mobile.png'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(errors,[]);
  }
 
- console.log('Browser checks passed: arrows/wraparound, keyboard, thumbnails, independent/single carousels, fullscreen/Escape/focus, swipe, mobile, no-JS fallback, CSP, private sentinel.');
+ console.log('Browser checks passed: arrows/wraparound, keyboard, overlay controls, independent/single carousels, fullscreen/Escape/focus, swipe, mobile, no-JS fallback, CSP, private sentinel.');
 } finally {await browser?.close();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 

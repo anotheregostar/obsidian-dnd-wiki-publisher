@@ -73,11 +73,11 @@ try{
  for(const route of ['safe/scholar',realPages[0][0]]){
   await page.goto('http://127.0.0.1:'+port+'/'+route);
   const carousel=page.locator('.wiki-carousel').first();
-  await carousel.locator('.carousel-controls:not([hidden])').waitFor();
+  await carousel.locator('.carousel-controls:visible').waitFor();
   assert.ok(await carousel.locator('.carousel-slide').count()>=2);
-  await carousel.locator('[data-carousel-next]').click();
-  assert.match(await carousel.locator('.carousel-count').innerText(),/^2 \/ /);
-  await carousel.locator('[data-carousel-expand]').click();
+  await carousel.locator('[data-carousel-next]:visible').click();
+  assert.match(await carousel.locator('.carousel-count:visible').innerText(),/^2 \/ /);
+  await carousel.locator('[data-carousel-expand]:visible').click();
   await page.locator('dialog[open]').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({state:'detached'});

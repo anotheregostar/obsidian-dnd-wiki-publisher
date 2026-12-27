@@ -5,7 +5,7 @@ import relationships from '../vendor/campaign-core/entity-activity-index/relatio
 import policy from '../vendor/campaign-core/shared/record-policy.js';
 import {parseNote} from './parse.js';
 import {projectPCScenes,renderPCSceneTimeline} from './pc-timeline.js';
-import {projectLocationHistory,renderLocationHistory} from './location-history.js';
+import {projectLocationHistory,renderLocationHistoryParts} from './location-history.js';
 import type {EntityPageContext} from '../renderers/entity-pages.js';
 import {array,record,fail,type Diagnostic,type Metadata,type Note,type ProjectedNote,type VaultReader} from './model.js';
 import {isDmSummary,isPlayerJournal} from './summaries.js';
@@ -224,7 +224,7 @@ export class CorePreview {
  private async fields(data:Metadata,keys:string[],value:(v:unknown)=>Promise<string>){
   return (await Promise.all(texts(data,keys).map(async ([k,v])=>'<div><strong>'+fieldLabel(k)+':</strong> '+await value(v)+'</div>'))).join('');
  }
- async locationHistory(note:ProjectedNote,c:EntityPageContext){return renderLocationHistory(projectLocationHistory(note,this.owners.values(),c.notes),c);}
+ async locationHistory(note:ProjectedNote,c:EntityPageContext){const model=projectLocationHistory(note,this.owners.values(),c.notes,this.historicalOwners.values());return {...await renderLocationHistoryParts(model,c),overview:model.overview};}
  async pcSceneTimeline(note:ProjectedNote,c:EntityPageContext){return renderPCSceneTimeline(projectPCScenes(note,this.owners.values(),this.historicalOwners.values(),c.notes),c);}
  async profileHistory(note:ProjectedNote,kind:'character'|'location',value:(v:unknown)=>Promise<string>):Promise<string>{
   const parts=await this.profileHistoryParts(note,kind,value);return parts.timeline+parts.relationships;
@@ -370,7 +370,7 @@ export class CorePreview {
   const overview=direct.filter(r=>r.field==='entity_summary_updates'&&clean(r.record.current_overview)).at(-1);
   return {activity,involvement,relationships:relations?'<div class="session-entry-list">'+relations+'</div>':'',overview:overview&&!relationshipsOnly?'<div class="faction-account"><span class="item-state-label">Recorded overview · '+overview.date+'</span>'+await value(overview.record.current_overview)+'</div>':''};
  }
- async itemHistory(note:ProjectedNote,value:(v:unknown)=>Promise<string>,stateOnly=false):Promise<{state:string;activity:string}>{
+ async itemHistory(note:ProjectedNote,value:(v:unknown)=>Promise<string>,stateOnly=false):Promise<{state:string;activity:string;current:{custody:ReturnType<typeof latestKnownHolder>;states:ReturnType<typeof itemStateChangeModel>['states'];holderDiffers:boolean}}>{
   this.warning('CORE_ITEM_PREVIEW_NOT_PARITY_CERTIFIED');
   const campaign=campaignOf(note);
   const exact=(v:unknown)=>typeof v==='string'&&!linkTarget(v).includes('#')&&this.resolve(v,campaign)?.path===note.path;
@@ -415,11 +415,13 @@ export class CorePreview {
     custody={status:'holder',holder,date:lastConfirmation.date,text:`Last explicitly confirmed holder: [[${holder}]] (confirmation on ${lastConfirmation.date}; transfer date not established by this record).`};
    }else custody={status:'unconfirmed',date:lastConfirmation.date,text:'Conflicting holder confirmations on the same date; current holder requires review.'};
   }
+  let holderDiffers=false;
   let state='<div class="item-custody"><span class="item-state-label">Tracking custody</span>'+await value(custody.text)+'</div>';
   if(custody!==movement)state+='<div class="item-custody"><span class="item-state-label">Earlier movement evidence</span>'+await value(movement.text)+'</div>';
   if(custody.status==='holder'&&custody.holder&&typeof note.data.current_holder==='string'){
    const recorded=this.resolve(custody.holder,campaign),stored=this.resolve(note.data.current_holder,campaign);
    if(recorded&&stored&&recorded.path!==stored.path){
+    holderDiffers=true;
     this.warning('CORE_ITEM_STORED_CUSTODY_DIFFERS');
     state+='<p class="item-review">Stored holder and last confirmed Tracking holder differ. Review the records; neither value was changed.</p>';
    }
@@ -432,7 +434,8 @@ export class CorePreview {
    }
    state+='</div>';
   }
-  if(stateOnly)return {state,activity:''};
+  const current={custody,states:states.states,holderDiffers};
+  if(stateOnly)return {state,activity:'',current};
   const keys=['title','action','certainty','details','text','summary','session_summary','description','role','category','section','from_holder','to_holder','quantity','recipient_scope','custody','perspective','location','status','state_key','state_value','related_event','related_events','related_quests','participants'];
   const groups=itemActivityGroups(rows);
   const used=new Set<CoreRow>();
@@ -452,7 +455,7 @@ export class CorePreview {
    for(const r of mentions)activity+='<details class="session-entry"><summary><span class="session-entry-step">'+r.date+'</span><span class="session-entry-title">'+fieldLabel(r.field)+'</span></summary><div class="session-entry-inner">'+await rowHtml(r)+'</div></details>';
    activity+='</div></details>';
   }
-  return {state,activity};
+  return {state,activity,current};
  }
  npcModel(note:ProjectedNote,notes:ProjectedNote[]){return projectNpc(note,notes,this.paths,this.owners);}
  async history(note:ProjectedNote,value:(v:unknown)=>Promise<string>):Promise<string>{

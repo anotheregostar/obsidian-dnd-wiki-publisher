@@ -4,6 +4,7 @@ import {basename,dateKey,linkTarget} from './chronology.js';
 import type {EntityPageContext} from '../renderers/entity-pages.js';
 import policy from '../vendor/campaign-core/shared/record-policy.js';
 import sanitizeHtml from 'sanitize-html';
+import {inlineChapter,timelineActions} from '../ui/session-layout.js';
 
 // Scene-first parity with Campaign Core 0.1.135 pcSceneReferences/pcRecord and
 // Campaign PC Records 0.2.26 pcActivityLayout/pcVerifiedTimeline.
@@ -105,8 +106,8 @@ export async function renderPCSceneTimeline(sessions:PCSession[],c:EntityPageCon
  if(!sessions.length)return '';
  let html='<section class="entity-section"><h2>Timeline Summary</h2><div class="character-timeline" data-character-timeline><div class="session-entry-list">';
  for(const [i,s] of sessions.entries()){
-  const chapter=(await Promise.all(array(s.receiver?.data.chapter).filter(clean).map(async v=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'')))).join(', ');
-  html+='<details class="pc-session-group"'+(i===0?' open':'')+'><summary>'+(s.receiver?c.dateLink(s.receiver,s.date):esc(s.date))+(s.historical?' · Historical record':'')+(chapter?' <span class="pc-timeline-chapter"> · '+chapter+'</span>':'')+' <span class="chapter-count">'+s.scenes.length+' scenes</span></summary><div class="timeline-toolbar"><div class="timeline-actions"><button type="button" data-timeline-expand>Expand all</button><button type="button" data-timeline-collapse>Collapse all</button></div></div><div class="session-entry-list">';
+  const chapter=await inlineChapter(s.receiver?.data.chapter,c.value);
+  html+='<details class="pc-session-group"'+(i===0?' open':'')+'><summary class="timeline-session-heading"><span class="timeline-session-label">'+(s.receiver?c.dateLink(s.receiver,s.date):esc(s.date))+(s.historical?' · Historical record':'')+(chapter?' <span class="pc-timeline-chapter"> · '+chapter+'</span>':'')+' <span class="chapter-count">'+s.scenes.length+' scenes</span></span>'+timelineActions+'</summary><div class="session-entry-list">';
   for(const scene of s.scenes){
    const r=scene.raw,title=plain(await c.value(r.title??'Recorded scene')),type=clean(r.scene_type)?r.scene_type:clean(r.type)?r.type:'';
    html+='<details class="session-entry pc-timeline-scene character-scene scene-'+esc(type.toLowerCase().replace(/[^a-z]/g,''))+'"><summary><span class="scene-heading"><span class="session-entry-title">'+title+'</span>'+(type?'<small>'+esc(type)+'</small>':'')+'</span>'+'</summary><div class="session-entry-inner">'+await c.value(r.summary??r.description);
