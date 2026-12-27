@@ -65,9 +65,10 @@ test('identical dated authored milestone and Tracking copies collapse while unda
 test('native faction page uses readable labeled sections, actor/date table, explicit membership and unchanged DM disclosure',async()=>{
  const projected={...local,data:{...local.data,known_members:['[[Hero]]'],faction_identity:[{label:'Purpose',text:'Identity prose'}],assets_capabilities:{political_leverage:'Leverage prose'},faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture'}],rumors_secrets_hooks:{external_knowledge:['Public context'],internal_secrets:['Secret context'],plot_hooks:['Plot hook']}}};
  const html=await renderProjectedFaction(projected,'> Authored tail',context,{activity:'GENERIC_ACTIVITY',involvement:'GENERIC_INVOLVEMENT',relationships:'EXACT DIRECTIONAL TRACKING',overview:'OLD OVERVIEW'},[tracks]);
- for(const t of ['Current Overview','Faction Identity','Political Leverage','Identity prose','Leverage prose','Known members','Affiliations recorded','Faction Relationships','Stored posture','EXACT DIRECTIONAL TRACKING','Significant Faction Activity','Development / Outcome','NPC / PC Involvement','Role / Action for this Faction','Additional recorded accounts','Private DM reference: secrets and hooks','Secret context','Public context','Plot hook','Historical faction-note accounts','Authored tail'])assert.ok(html.includes(t),t);
- assert.match(html,/class="faction-role-row"/);
+ for(const t of ['Current Overview','Faction Identity','Political Leverage','Identity prose','Leverage prose','Known members','Affiliations recorded','Faction Relationships','Stored posture','EXACT DIRECTIONAL TRACKING','Significant Faction Activity','Development / Outcome','NPC / PC Involvement','Role / Action for this Faction','Additional recorded accounts','Private DM reference: secrets and hooks','Secret context','Public context','Plot hook'])assert.ok(html.includes(t),t);
+ assert.doesNotMatch(html,/Authored tail|Additional authored faction notes/);
+ assert.match(html,/class="faction-role-row" data-quest-key=/);
  assert.match(html,/class="faction-activity-row"/);
- assert.match(html,/No occurrence date is inferred/);
+ assert.doesNotMatch(html,/Historical faction-note accounts|Other faction references/);
  assert.doesNotMatch(html,/GENERIC_ACTIVITY|GENERIC_INVOLVEMENT|OLD OVERVIEW|SECRET_ACTOR|NOT_FACTION_ROLE|other\.html|secret\.html|political_leverage/);
 });

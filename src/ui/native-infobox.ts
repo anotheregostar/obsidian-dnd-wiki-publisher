@@ -6,7 +6,7 @@ type Group=[string,Row[]];
 type Kind='npc'|'player'|'quest'|'item'|'location'|'event'|'faction';
 export const nativeInfoboxSettings={
  npc:{layout:'a',accent:'#82a9d1',bar:'left',label:'NPC'},
- player:{layout:'c',accent:'#78a89b',bar:'left',label:'Player'},
+ player:{layout:'c',accent:'#78a89b',bar:'left',label:'PC'},
  quest:{layout:'a',accent:'#d7ad60',bar:'top',label:'Quest'},
  item:{layout:'a',accent:'#b39adb',bar:'top',label:'Item'},
  location:{layout:'b',accent:'#70b4ae',bar:'left',label:'Location'},
@@ -15,9 +15,9 @@ export const nativeInfoboxSettings={
 } as const;
 const details:Record<Kind,Group[]>={
  npc:[['Identity',[['Race','race'],['Class','class'],['Age','age'],['Gender','gender'],['Alignment','alignment']]],['Titles and affiliations',[['Titles','titles','chips'],['Affiliations','affiliations','chips']]]],
- player:[['Character identity',[['Player','player'],['Race','race'],['Class','class'],['Subclass','subclass'],['Level','level'],['Age','age'],['Age group','age_group'],['Gender','gender'],['Alignment','alignment'],['Role','role']]],['Party and affiliations',[['Party','party'],['Titles','titles','chips'],['Affiliations','affiliations','chips']]]],
+ player:[['Character identity',[['Player','player'],['Race','race'],['Class','class'],['Subclass','subclass'],['Level','level'],['Age','age'],['Age','age_group'],['Gender','gender'],['Alignment','alignment'],['Role','role']]],['Party and affiliations',[['Party','party'],['Titles','titles','chips'],['Affiliations','affiliations','chips']]]],
  quest:[['Quest details',[['Objective','objective_summary'],['Quest giver','quest_giver'],['Reward','reward_summary'],['First assigned','given_on'],['Last activity','last_updated']]]],
- item:[['Artifact details',[['Item type','item_type'],['Rarity','rarity'],['Stored holder','current_holder'],['First seen','first_appearance'],['Discovered in','discovered_in'],['Found in','found_in']]]],
+ item:[['Artifact details',[['Item type','item_type'],['Rarity','rarity'],['Stored holder','current_holder'],['First appearance','first_appearance'],['Discovered in','discovered_in'],['Found in','found_in']]]],
  location:[['Location details',[['Terrain','terrain_type'],['Climate','climate'],['Size / scope','size_scope'],['Type','location_type'],['Subtype','location_subtype'],['Region','region'],['Within','location_container'],['Population','population'],['Ruling power','ruling_power'],['Dominant inhabitants','dominant_inhabitants'],['Known factions','known_factions','chips'],['Primary factions','primary_factions','chips'],['Resources','key_resources']]]],
  event:[['Event details',[['Event name','name'],['Location','location'],['Dates','session_date'],['Source','source','chips']]]],
  faction:[['Faction details',[['Faction type','faction_type'],['Alignment','alignment'],['Influence','influence_scope'],['Known members','known_members','chips'],['Controlled locations','controlled_locations','chips'],['Stored rivals','primary_enemies','chips'],['Stored allies','primary_allies','chips']]]],
@@ -33,7 +33,7 @@ const quick:Record<Kind,Row[]>={
  faction:[['Type','faction_type'],['Influence','influence_scope'],['Member','known_members']],
 };
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const has=(v:unknown)=>v!=null&&v!==''&&(!Array.isArray(v)||v.length>0)&&(!record(v)||Object.keys(v).length>0);
+const has=(v:unknown)=>v!=null&&v!==''&&!(typeof v==='string'&&/^\[?(?:unknown|none|n\/a)\]?\.?$/i.test(v.trim()))&&(!Array.isArray(v)||v.length>0)&&(!record(v)||Object.keys(v).length>0);
 function kind(note:ProjectedNote):Kind|undefined{const t=String(note.data.type).toLowerCase().replace(/^pc$/,'player');return Object.hasOwn(nativeInfoboxSettings,t)?t as Kind:undefined;}
 type Ctx={value(v:unknown):Promise<string>};
 export async function renderNativeInfobox(note:ProjectedNote,c:Ctx,image:string){

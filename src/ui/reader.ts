@@ -39,7 +39,7 @@ export function readerPage(groups:ReaderGroups,campaign:string,kind:string,slug:
  const outlined=readerOutline(body);
  const outline=outlined.links.length?'<nav class="reader-outline" aria-label="On this page"><div class="reader-nav-label">On this page</div><ul>'+outlined.links.map(l=>'<li class="outline-'+l.level+'"><a href="#'+l.id+'">'+l.label+'</a></li>').join('')+'</ul></nav>':'';
  const state=status==='rendered'?'Compatibility preview':status==='blocked'?'Needs refinement':'Renderer pending';
- const titleActions='<div class="reader-title-actions"><span class="reader-state reader-state-'+status+'">'+escape(state)+'</span>'+(status==='rendered'?'<button type="button" class="web-button" data-wiki-favourite aria-pressed="false" hidden>Save page</button>':'')+'</div>';
+ const titleActions='<div class="reader-title-actions">'+(status==='rendered'?'':'<span class="reader-state reader-state-'+status+'">'+escape(state)+'</span>')+(status==='rendered'?'<button type="button" class="web-button" data-wiki-favourite aria-pressed="false" hidden>Save page</button>':'')+'</div>';
  return '<div class="reader-shell">'+bar(groups,campaign)+'<div class="reader-layout"><aside class="reader-sidebar">'+nav+'</aside><details class="reader-mobile"><summary>Browse '+escape(campaign)+'</summary>'+nav+'</details><main class="reader-main"><div class="reader-breadcrumb"><a href="index.html">All campaigns</a><span>/</span><a href="'+escape(campaignHref(groups,campaign))+'">'+escape(campaign)+'</a><span>/</span>'+escape(kindLabel(kind))+'</div><div class="reader-title"'+(status==='rendered'?' data-wiki-route="'+escape(slug)+'"':'')+'><span class="reader-eyebrow">'+escape(kindLabel(kind))+'</span><h1>'+escape(title)+'</h1>'+titleActions+'</div>'+(outline?'<details class="reader-mobile-outline"><summary>On this page</summary>'+outline+'</details>':'')+'<div class="reader-content">'+outlined.body+'</div></main>'+ (outline?'<aside class="reader-right">'+outline+'</aside>':'<aside class="reader-right" aria-hidden="true"></aside>')+'</div></div>';
 }
 export function readerHome(groups:ReaderGroups,stats:{rendered:number;blocked:number;unsupported:number},dashboard=''){
@@ -79,4 +79,119 @@ body:has(.reader-shell){max-width:none;margin:0;padding:0;background:var(--wiki-
 .item-custody{background:#1a2c39;border:1px solid #47627e;border-left:3px solid var(--wiki-accent);border-radius:8px;padding:12px 15px;margin-bottom:12px}.item-state-label{font-size:11px;color:#afc6d9;text-transform:uppercase;font-weight:750;letter-spacing:.055em}.item-custody p{margin:4px 0!important}.item-stored{margin-top:16px}.item-state-grid{margin-top:8px}.item-overview{grid-column:1/-1;background:#182533;border:1px solid #34485b;border-radius:8px;padding:12px 14px;min-width:0}.item-overview h2{font-size:16px;margin:0 0 8px}.item-overview p{margin:0!important}.item-review{color:#e5c08b;background:#332d27;border:1px solid #69543a;padding:10px;border-radius:8px}.item-record{border-left:2px solid #3b586e;padding-left:11px}.item-record>strong{color:#abd0ef}.item-record>div{margin-top:6px}.item-record>div>strong{font-size:11px;text-transform:uppercase;color:#a9bdd1}.item-mentions{margin-top:12px}.item-mentions>summary{cursor:pointer;font-weight:650;color:var(--wiki-link)}
 .chapter-count{font-size:12px;font-weight:650;color:#a9bdd1;margin-left:8px;white-space:nowrap}.dm-private-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;margin:0 0 14px;background:#352a20;border:1px solid #745b36;border-radius:8px;color:#eac78f}.dm-private-banner strong{text-transform:uppercase;font-size:12px;letter-spacing:.06em}.dm-private-banner span{font-size:13px}.dm-source-notice{border-left:3px solid #e3bc81;padding-left:12px;margin:12px 0;color:#e9d4b5}.dm-ledger{margin:16px 0 20px}.dm-ledger h3{color:#c9ddee;margin-bottom:4px}.dm-ledger-count{color:#a9bdd1;font-size:12px;margin:4px 0!important}.dm-record-label{color:#a9bdd1;font-weight:600;font-size:11px;white-space:normal;text-align:right;margin-left:auto}.dm-record-group .dm-record{margin:5px 0}.dm-locations{display:grid;gap:6px;margin:10px 0}.dm-private-notes{border-color:#745b36}.entity-profile:has(.npc-profile-details:only-child){grid-template-columns:minmax(0,1fr)}.npc-source-label{font-size:12px;color:#a9bdd1;margin:5px 0!important}.npc-relationship-card{border:1px solid #384c60;background:#182533;border-radius:9px;padding:12px 14px;margin:9px 0}.npc-rel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}.npc-status-badge{display:inline-block;padding:3px 9px;border:1px solid #62768b;border-radius:999px;font-size:12px;color:#dce7f3;white-space:nowrap}.npc-status-friendly,.npc-status-allied{background:#1d342e;color:#9bd1ba;border-color:#355c4c}.npc-status-hostile,.npc-status-enemies{background:#402928;color:#efb0aa;border-color:#79524d}.npc-status-neutral{background:#303746;color:#d9dfeb}.npc-scene-context,.npc-personal-role{padding:10px 12px;border:1px solid #34485b;border-radius:8px;margin:6px 0}.npc-personal-role{border-left:3px solid #b89a68}.npc-event-day{border-top:1px solid #34485b;margin:8px 0;padding:8px 0}.npc-event-day:first-child{border-top:0}.npc-relationship-card .item-review{margin:8px 0}.npc-relationship-card .session-entry{margin-top:8px}.journal-context{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 14px}.journal-context>div{background:#182533;border:1px solid #34485b;border-radius:8px;padding:10px 12px;min-width:0}.journal-context strong{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#a9bdd1}.journal-context span{overflow-wrap:anywhere}.journal-session-title{font-size:17px;font-weight:650;color:#e3bc81;margin-bottom:18px}.journal-quote{border-left:3px solid #b89a68;background:#182533;padding:12px 16px;margin:12px 0;border-radius:0 8px 8px 0}.journal-quote-context{color:#a9bdd1;font-size:13px;margin-top:8px}.journal-quote-context p{display:inline;margin:0}.journal-moment{display:flex;gap:10px;align-items:flex-start;padding:10px 13px;background:#182533;border:1px solid #34485b;border-radius:8px}.journal-moment>div{flex:1;min-width:0}.journal-moment p{margin:0!important}.journal-moment .session-entry{margin-top:8px}.journal-empty{color:#a9bdd1;font-style:italic}.journal-neighbors{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-top:1px solid #34485b;padding-top:16px;margin-top:24px}.journal-next{background:#182533;padding:10px 16px;border:1px solid #34485b;border-radius:8px}
 @media(max-width:760px){.entity-profile{grid-template-columns:1fr}.entity-portrait>img,.entity-portrait img{max-height:360px}.entity-field{padding:8px}.entity-section dl{display:block}.entity-section dt{margin-top:8px}}
+
+.character-profile-stack{display:flow-root}
+.character-profile-stack>.entity-section,.character-card{background:#202b3a;border:1px solid #34485b;border-radius:10px;padding:18px 21px;margin:0 0 10px;color:#e0ecf7}
+.character-profile-stack>.entity-section h2,.character-card>h2{margin:0 0 12px;border:0;padding:0;color:inherit}
+.character-profile-stack .entity-detail-grid,.character-card .entity-detail-grid{grid-template-columns:1fr;gap:7px}
+.character-profile-stack .entity-field,.character-card .entity-field{background:transparent;border:0;padding:3px 0}
+.character-profile-stack .entity-field>span,.character-card .entity-field>span{font-size:14px;letter-spacing:0;text-transform:none;color:inherit;font-weight:750}
+.character-card.theme-cyan{background:#19343d;color:#d1f2f5;border-color:#41626b}
+.character-card.theme-green{background:#19342d;color:#d9eee1;border-color:#41644e}
+.character-card.theme-yellow{background:#383521;color:#f7e9ae;border-color:#75683e}
+.character-profile-stack .npc-epigraph{display:flow-root;margin:8px 0;font-style:italic}
+.npc-epigraph footer{text-align:right;font-weight:700}
+.pc-records-heading{font-size:22px;letter-spacing:0;color:var(--wiki-text)}
+.pc-records-heading small{display:none}
+.journal-table{border-collapse:collapse;width:100%;table-layout:fixed;margin:0 0 12px}
+.journal-table th,.journal-table td{text-align:left;vertical-align:top;border:1px solid var(--wiki-line);padding:10px 12px;overflow-wrap:anywhere}
+.journal-table thead th{background:#18212e;font-size:13px}
+.journal-table tbody th{width:22%;font-weight:600;background:#192330}
+.journal-table th:first-child{width:22%}
+.journal-table tbody td{background:#141d28}
+.journal-table tr:nth-child(even) td{background:#192330}
+.journal-table p,.journal-table ul{margin:0 0 6px}
+.journal-chapter{font-size:13px;margin-top:5px}
+.journal-more>.journal-table{margin-top:8px}
+.npc-events-table th:nth-child(2){width:20%}
+.timeline-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.timeline-filters,.timeline-actions{display:flex;gap:5px;flex-wrap:wrap}
+.timeline-toolbar button{border:1px solid var(--wiki-line);border-radius:6px;padding:6px 10px;font:inherit;color:var(--wiki-text);background:#15202c;cursor:pointer;font-size:12px}
+.timeline-toolbar button[aria-pressed=true]{background:#35475b}
+.character-timeline-day{display:grid;grid-template-columns:minmax(95px,18%) minmax(0,1fr);gap:12px;padding:12px;background:#15202b;border-radius:9px;margin:0 0 10px}
+.character-timeline-day[hidden]{display:none}
+.timeline-date{font-weight:700}.timeline-date p{margin:0}
+.character-timeline-day>.session-entry-list{margin:0;border-left:1px solid #45576b;padding-left:12px}
+.character-scene{--scene:#93adc5;--scene-bg:#243342;border-color:color-mix(in srgb,var(--scene) 45%,#253646)}
+.character-scene>summary,.character-scene[open]>summary{background:var(--scene-bg);min-height:58px}
+.character-scene>summary:before{content:'•';color:var(--scene);font-size:22px}
+.scene-heading{display:flex;flex-direction:column;gap:2px;min-width:0}
+.scene-heading small{font-size:12px;font-weight:700;color:var(--scene)}
+.scene-roleplay{--scene:#e8b35f;--scene-bg:#33302a}
+.scene-discovery{--scene:#54c4e0;--scene-bg:#1e3541}
+.scene-exploration{--scene:#6dc5a7;--scene-bg:#203b36}
+.scene-decision{--scene:#b7a3ed;--scene-bg:#322f45}
+.scene-cliffhanger{--scene:#ea9ac8;--scene-bg:#3a2c3e}
+.scene-combat{--scene:#eea292;--scene-bg:#412e30}
+.pc-scene-details{border-top:1px solid var(--wiki-line);padding-top:8px;margin-top:8px}
+.pc-scene-details summary{cursor:pointer;color:var(--wiki-link);font-weight:650}
+.pc-scene-details>div{padding:3px 0}
+.reader-title:has([data-wiki-route]){position:relative}
+.reader-title-actions{display:flex;gap:8px}
+@media(max-width:650px){
+ .character-timeline-day{grid-template-columns:1fr;gap:6px}
+ .journal-table,.journal-table tbody,.journal-table tr,.journal-table th,.journal-table td{display:block;width:100%!important}
+ .journal-table thead{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}
+ .journal-table tr{margin-bottom:9px}
+ .journal-table th,.journal-table td{padding:9px}
+ .character-profile-stack>.entity-section,.character-card{padding:14px}
+}
+
+.reader-content .quest-reading-card{padding:18px 21px;margin:0 0 10px;background:#202b3a}
+.reader-content .quest-reading-card>h2{margin:0 0 12px;color:inherit}
+.reader-content .quest-reading-card[data-callout=plain-cyan]{background:#19343d;color:#d1f2f5;border-color:#41626b}
+.reader-content .quest-reading-card[data-callout=plain-green]{background:#19342d;color:#d9eee1;border-color:#41644e}
+.reader-content .quest-reading-card[data-callout=plain-yellow]{background:#383521;color:#f7e9ae;border-color:#75683e}
+.quest-history-table{table-layout:fixed;width:100%;border-collapse:collapse}
+.quest-history-table th,.quest-history-table td{border:1px solid var(--wiki-line);padding:9px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.quest-history-table th:first-child{width:18%}.quest-history-table th:nth-child(2){width:15%}
+.quest-history-table thead{background:#161e29}
+.quest-history-table tbody tr:nth-child(odd){background:#17212e}
+.quest-history-table tbody tr:nth-child(even){background:#222e3d}
+.quest-history-table tr[hidden]{display:none!important}
+.quest-activity-badge{font-size:12px;font-weight:750;text-transform:uppercase;white-space:normal}
+.quest-category-advanced,.quest-category-completed{color:#75dc9f}.quest-category-discovery{color:#67d9ea}.quest-category-timeline{color:#b1c4d7}
+.quest-progress-head progress{width:100%;height:12px;accent-color:#42bb7c}
+.quest-objective-checklist{list-style:none;padding:0}
+.quest-objective-complete>span{color:#8fdfb5}
+.quest-reward-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quest-reward-panel{background:#193a31;border:1px solid #41644e;padding:12px;border-radius:8px}
+.quest-reward-panel h3{margin:0 0 6px}
+.quest-progress-details>summary,.quest-activity-details>summary{font-size:13px;color:inherit;font-weight:650;cursor:pointer}
+@media(max-width:650px){.quest-reward-grid{grid-template-columns:1fr}.quest-history-table,.quest-history-table tbody,.quest-history-table tr,.quest-history-table td{display:block;width:100%!important}.quest-history-table thead{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}.quest-history-table tr{margin-bottom:8px}.quest-reading-card{padding:12px!important}}
+
+.item-category-badge{display:block;width:fit-content;font-size:11px;font-weight:750;text-transform:uppercase;padding:3px 7px;border:1px solid #4b6c85;border-radius:6px;margin:0 0 5px;color:#abd8fa;background:#203447}
+.item-category-discovery{color:#6ce0ed;border-color:#387985}
+.item-category-milestone{color:#76dda0;border-color:#447d59}
+.item-category-use,.item-category-state{color:#c7a4ff;border-color:#766298}
+.item-category-identification{color:#f7dd85;border-color:#8b7942}
+.item-activity-chapter{display:block;font-size:13px}
+
+.reader-content .event-reading-card{background:#202b3a;padding:18px 21px;margin:0 0 10px}
+.reader-content .event-reading-card h2{margin:0 0 12px}
+.reader-content .event-reading-card[data-callout=plain-dark-cyan]{background:#19343d;color:#d1f2f5;border-color:#41626b}
+.event-involvement-table th:first-child,.faction-role-table th:first-child{width:25%}
+.faction-activity-table th:nth-child(2){width:24%}
+.character-profile-stack .callout{overflow:hidden}
+@media(max-width:650px){.reader-content .event-reading-card{padding:12px}}
 `+journalListCss;
+
+export const characterTimelineScript=String.raw`
+for(const group of document.querySelectorAll('[data-quest-filter-group]')){
+ for(const button of group.querySelectorAll('[data-quest-filter]'))button.addEventListener('click',()=>{
+  for(const b of group.querySelectorAll('[data-quest-filter]'))b.setAttribute('aria-pressed',String(b===button));
+  for(const row of group.querySelectorAll('[data-quest-key]'))row.hidden=button.dataset.questFilter!=='all'&&!row.dataset.questKey.split(' ').includes(button.dataset.questFilter);
+ });
+}
+
+for(const timeline of document.querySelectorAll('[data-character-timeline]')){
+ for(const b of timeline.querySelectorAll('[data-timeline-filter]'))b.addEventListener('click',()=>{
+  for(const x of timeline.querySelectorAll('[data-timeline-filter]'))x.setAttribute('aria-pressed',String(x===b));
+  for(const d of timeline.querySelectorAll('[data-timeline-date]'))d.hidden=b.dataset.timelineFilter!=='all'&&d.dataset.timelineDate!==b.dataset.timelineFilter;
+ });
+ for(const b of timeline.querySelectorAll('[data-timeline-expand],[data-timeline-collapse]'))b.addEventListener('click',()=>{
+  const scope=b.closest('.pc-session-group')||timeline;
+  for(const d of scope.querySelectorAll('.character-scene'))if(!d.closest('[hidden]'))d.open=b.hasAttribute('data-timeline-expand');
+ });
+}
+`;

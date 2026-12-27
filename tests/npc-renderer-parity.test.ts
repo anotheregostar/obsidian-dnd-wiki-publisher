@@ -9,7 +9,7 @@ const page=(p:string,data:Metadata):ProjectedNote=>({path:base+p+'.md',data:{cam
 const npc=page('3 - NPC Summaries (Player Facing)/Hero NPC',{type:'npc',summary:'Original overview',npc_events:{
  '[[Meeting]]':{summary:'Same dated narrative',outcome:'A unique retained archive outcome',locations:['[[Place]]']},
  '[[Other Meeting]]':{summary:'Same dated narrative',outcome:'A genuinely distinct event archive'},
- },abilities_items:{abilities_skills:[{label:'Arcane skill',description:'Description without raw map keys.'}],inventory_assets:{possessions:['A staff','[Unknown]'],resources_connections:'An ally',wealth:'[None]'}}});
+ },revealed_secrets:{shared_personal:['PLAYER_SECRET'],plot_hooks:['PLOT_HOOK_SENTINEL']},abilities_items:{abilities_skills:[{label:'Arcane skill',description:'Description without raw map keys.'}],inventory_assets:{possessions:['A staff','[Unknown]'],resources_connections:'An ally',wealth:'[None]'}}});
 const other=page('3 - NPC Summaries (Player Facing)/Other NPC',{type:'npc'});
 const event=page('7 - Events/Meeting',{type:'event',related_npcs:['[[Hero NPC]]'],session_date:[date,next],npc_activity:{[date]:{'[[Hero NPC]]':'Same dated narrative'},[next]:{'[[Hero NPC]]':'Same dated narrative'}}});
 const event2=page('7 - Events/Other Meeting',{type:'event'}),loc=page('5 - Locations/Place',{type:'location'});
@@ -42,14 +42,13 @@ test('NPC timeline uses exact participants or stable same-owner actor links and 
  assert.ok(m.diagnostics.includes('CORE_NPC_DUPLICATE_RECORD'));
  assert.equal(m.archived.length,0,'event archives are not repeated in global archive');
 });
-test('deduplicate exact same Event/date accounts and archived copies but preserve distinct metadata, event identities and dated accounts',async()=>{
- const html=await renderCoreNpc(npc,'',ctx,model());
- assert.doesNotMatch(html,/NEVER_REF_ONLY|NEVER_CONFLICT|NEVER_DUP|NEVER_HIDDEN|NEVER_WRONG_DAY/);
- assert.equal((html.match(/Distinct migrated archive/g)||[]).length,1);
- assert.equal((html.match(/Same dated narrative/g)||[]).length,3,'once in dated canonical group, once different archived event, once different dated legacy account');
+test('deduplicate event/date accounts, preserve distinct dated details and suppress archival reading clutter',async()=>{
+ const html=await renderCoreNpc(npc,'ADDITIONAL_AUTHORED_SENTINEL',ctx,model());
+ assert.match(html,/PLAYER_SECRET/);
+ assert.doesNotMatch(html,/PLOT_HOOK_SENTINEL|ADDITIONAL_AUTHORED_SENTINEL|Stored NPC-note overview|NEVER_REF_ONLY|NEVER_CONFLICT|NEVER_DUP|NEVER_HIDDEN|NEVER_WRONG_DAY/);
+ assert.doesNotMatch(html,/Distinct migrated archive|A unique retained archive outcome|A genuinely distinct event archive|Historical source references|Other recorded activity and references/);
+ assert.equal((html.match(/Same dated narrative/g)||[]).length,1,'one canonical dated account');
  assert.match(html,/Distinct dated outcome/);
- assert.match(html,/A unique retained archive outcome/);
- assert.match(html,/A genuinely distinct event archive/);
  assert.match(html,/class="npc-native-relationships"/);
  assert.match(html,/Arcane skill.*Description without raw map keys/s);
  assert.match(html,/Resources Connections.*An ally/s);

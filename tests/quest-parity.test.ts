@@ -78,6 +78,6 @@ test('Projected quest renderer is three-column native activity/involvement and n
  assert.match(html,/<th>Session Date \/ Chapter<\/th><th>Quest Activity<\/th><th>Development \/ Outcome<\/th>/);
  assert.match(html,/<th>Session Date \/ Chapter<\/th><th>NPC \/ PC<\/th><th>Role \/ Action for this Quest<\/th>/);
  assert.match(html,/session\.html">2026-11-21/);assert.match(html,/Specific chapter/);
- assert.match(html,/Date unknown/);
+ assert.match(html,/Date unknown/);assert.match(html,/data-quest-filter-group/);assert.match(html,/data-quest-filter="all"/);assert.match(html,/data-quest-key=/);
  assert.doesNotMatch(html,/sentinel|Campaign Core activity \(preview\)|Record type:/i);
 });

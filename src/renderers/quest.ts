@@ -86,7 +86,7 @@ export async function renderProjectedQuest(note:ProjectedNote,c:QuestContext,own
  const known=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()&&!/^\[?(?:none|unknown)\]?$/i.test(v.trim());
  const safe=(v:unknown)=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]!));
  const distinct=(vs:unknown[])=>[...new Set(vs.filter(known))];
- const section=(title:string,body:string,color='plain-dark-blue')=>'<section class="callout" data-callout="'+color+'"><h2>'+title+'</h2>'+body+'</section>';
+ const section=(title:string,body:string,color='plain-dark-blue')=>'<section class="callout quest-reading-card" data-callout="'+color+'"><h2>'+title+'</h2>'+body+'</section>';
  const list=async(v:unknown[])=>{const items=distinct(v);return items.length?'<ul>'+ (await Promise.all(items.map(async x=>'<li>'+await c.value(x)+'</li>'))).join('')+'</ul>':'';};
  const inline=async(v:unknown)=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'');
  const table=(headers:string[],body:string)=>'<table class="quest-history-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
@@ -108,6 +108,7 @@ export async function renderProjectedQuest(note:ProjectedNote,c:QuestContext,own
  let overview='';if(summary.length){overview+=await c.value(summary[0]);if(summary.length>1)overview+='<h3>Narrative History</h3>'+(await Promise.all(summary.slice(1).map(v=>c.value(v)))).join('');}
  if(known(d.matters_because)||Array.isArray(d.matters_because)&&d.matters_because.some(known))overview+='<h3>Why It Matters</h3>'+await c.value(d.matters_because);
  if(overview)html+=section('Summary',overview);
+ html='<div class="character-profile-stack">'+html+'</div>';
  const model=m.objective,done=model.checklist.filter(o=>o.status==='complete').length,total=model.checklist.length,conflicts=model.checklist.filter(o=>o.status==='conflict').length;
  let objectives='<div class="quest-progress-head"><strong>'+safe(m.status==='completed'?'Complete':m.status==='failed'||m.status==='abandoned'?'Failed':m.status==='unknown'||m.status==='conflict'?'Needs Review':'In Progress')+'</strong>';
  if(total)objectives+=' <span>'+done+' of '+total+' objectives completed'+(conflicts?' · '+conflicts+' conflicted':'')+'</span><br><progress value="'+done+'" max="'+total+'" aria-label="Recorded quest checklist progress">'+done+' of '+total+'</progress>';
@@ -130,8 +131,10 @@ export async function renderProjectedQuest(note:ProjectedNote,c:QuestContext,own
  if(model.completedSteps.length)objectives+='<details class="quest-progress-details"><summary>Additional recorded steps</summary>'+await list(model.completedSteps.map(o=>o.text))+'</details>';
  html+=section('Objectives &amp; Progress',objectives,'plain-cyan');
  let discoveries='<ul class="quest-discovery-list">';
- for(const row of m.discoveries)discoveries+='<li>'+(row.date?'<strong>'+when(row.date).text+':</strong> ':'')+await inline(row.text)+'</li>';
+ for(const row of m.discoveries.filter(r=>r.date))discoveries+='<li><strong>'+when(row.date).text+':</strong> '+await inline(row.text)+'</li>';
  discoveries+='</ul>';
+ const retained=m.discoveries.filter(r=>!r.date);
+ if(retained.length)discoveries+='<details class="quest-progress-details"><summary>Retained reference (date not verified)</summary>'+await list(retained.map(r=>r.text))+'</details>';
  const unresolved=distinct([...model.openObjectives.map(o=>o.text),...blockers]);
  if(unresolved.length)discoveries+='<h3>Unresolved Questions &amp; Objectives</h3>'+await list(unresolved);
  if(!m.discoveries.length&&!unresolved.length)discoveries='<p>No discoveries recorded.</p>';
@@ -143,7 +146,11 @@ export async function renderProjectedQuest(note:ProjectedNote,c:QuestContext,own
   rewards+='</div>';
  }
  rewards+='</div>';html+=section('Quest Rewards',rewards,'plain-green');
- const activityLabels:Record<string,string>={started:'Assigned',assigned:'Assigned',advanced:'Advanced',completed:'Completed',failed:'Failed',abandoned:'Abandoned',paused:'Paused',resumed:'Resumed',reopened:'Reopened',status_changed:'Status changed',discovery:'Discovery',timeline:'Recorded milestone',reward_promised:'Reward promised',reward_received:'Reward received'};
+ const activityLabels:Record<string,string>={started:'Assigned',assigned:'Assigned',advanced:'Advanced',completed:'Completed',failed:'Failed',abandoned:'Abandoned',paused:'Paused',resumed:'Resumed',reopened:'Reopened',status_changed:'Status changed',discovery:'Discovery',timeline:'Milestone',reward_promised:'Reward promised',reward_received:'Reward received'};
+ const filterBar=(items:Map<string,{label:string;count:number}>,total:number)=>'<div class="timeline-toolbar quest-filters"><div class="timeline-filters"><button type="button" data-quest-filter="all" aria-pressed="true">All ('+total+')</button>'+[...items.entries()].map(([key,x])=>'<button type="button" data-quest-filter="'+safe(key)+'" aria-pressed="false">'+safe(x.label)+' ('+x.count+')</button>').join('')+'</div></div>';
+ const categories=new Map<string,{label:string;count:number}>();
+ const actors=new Map<string,{label:string;count:number}>();
+ const actorKeys=new Map<string,string>();
  const extra=async(r:Metadata|undefined,keys:[string,string][])=>{
   if(!r)return '';let out='';for(const [label,key] of keys){const vals=array(r[key]).filter(known);if(vals.length)out+='<div><strong>'+label+':</strong> '+(vals.length===1?await inline(vals[0]):await list(vals))+'</div>';}return out;
  };
@@ -152,17 +159,22 @@ export async function renderProjectedQuest(note:ProjectedNote,c:QuestContext,own
   let more=await extra(row.row?.record,[['Status at this update','status'],['Completed steps','completed_steps'],['Open objectives','open_objectives'],['Blockers','blockers'],['Related event','related_event'],['Related events','related_events'],['Outcome','outcome']]);
   if(row.stored)more+='<p>Stored Quest-note milestone.</p>';
   if(row.supporting.length)more+='<h4>Additional recorded accounts</h4>'+await list(row.supporting.map(s=>s.text));
-  activity+='<tr class="quest-activity-row"><td>'+await whenCell(row.date)+'</td><td><span class="quest-activity-badge">'+safe(activityLabels[row.category]??'Recorded milestone')+'</span></td><td>'+await c.value(row.text)+(more?'<details class="quest-activity-details"><summary>Details</summary>'+more+'</details>':'')+'</td></tr>';
+  const category=row.category,labelText=activityLabels[category]??'Milestone';
+  const previous=categories.get(category);categories.set(category,{label:labelText,count:(previous?.count??0)+1});
+  activity+='<tr class="quest-activity-row" data-quest-key="'+safe(category)+'"><td>'+await whenCell(row.date)+'</td><td><span class="quest-activity-badge quest-category-'+safe(category)+'">'+safe(labelText)+'</span></td><td>'+await c.value(row.text)+(more?'<details class="quest-activity-details"><summary>Details</summary>'+more+'</details>':'')+'</td></tr>';
  }
- html+=section('Significant Quest Activity',activity?table(['Session Date / Chapter','Quest Activity','Development / Outcome'],activity):'<p>No dated activity recorded.</p>');
+ html+=section('Significant Quest Activity',activity?'<div data-quest-filter-group>'+filterBar(categories,m.activity.length)+table(['Session Date / Chapter','Quest Activity','Development / Outcome'],activity)+'</div>':'<p>No dated activity recorded.</p>');
  let involved='';
  for(const row of m.involvement){
   const participant=await c.participant(row.actor);if(participant===undefined)continue;
   let more=await extra(row.row?.record,[['Role','role'],['Related event','related_event'],['Related events','related_events'],['Outcome','outcome']]);
   if(row.stored)more+='<p>Stored Quest-note reference.</p>';
   if(row.supporting.length)more+='<h4>Additional stored account</h4>'+await list(row.supporting);
-  involved+='<tr class="quest-involvement-row"><td>'+await whenCell(row.date)+'</td><td>'+participant+'</td><td>'+await c.value(row.text)+(more?'<details class="quest-activity-details"><summary>Details</summary>'+more+'</details>':'')+'</td></tr>';
+  if(!actorKeys.has(row.actorPath))actorKeys.set(row.actorPath,'actor-'+actorKeys.size);
+  const key=actorKeys.get(row.actorPath)!,target=c.notes.find(n=>n.path===row.actorPath),previous=actors.get(key);
+  actors.set(key,{label:target?.title??'Character',count:(previous?.count??0)+1});
+  involved+='<tr class="quest-involvement-row" data-quest-key="'+key+'"><td>' +await whenCell(row.date)+'</td><td>'+participant+'</td><td>'+await c.value(row.text)+(more?'<details class="quest-activity-details"><summary>Details</summary>'+more+'</details>':'')+'</td></tr>';
  }
- html+=section('NPC/PC Involvement',involved?table(['Session Date / Chapter','NPC / PC','Role / Action for this Quest'],involved):'<p>No explicit NPC or player-character involvement recorded.</p>');
+ html+=section('NPC/PC Involvement',involved?'<div data-quest-filter-group>'+filterBar(actors,[...actors.values()].reduce((n,x)=>n+x.count,0))+table(['Session Date / Chapter','NPC / PC','Role / Action for this Quest'],involved)+'</div>':'<p>No explicit NPC or player-character involvement recorded.</p>');
  return html;
 }

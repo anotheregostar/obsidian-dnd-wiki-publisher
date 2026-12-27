@@ -35,15 +35,19 @@ export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tab
  else if(nonempty(d.primary_image))image=array(d.alternate_images).some(record)?await renderCarousel(note,c):await c.image(d.primary_image);
  const details=await fields(d,[['Race','race'],['Class','class'],['Level','level'],['Age','age'],['Age group','age_group'],['Gender','gender'],['Status','status'],['Alignment','alignment'],['Role','role'],['Titles','titles'],['Affiliations','affiliations']],c);
  let html=c.nativeInfobox?await renderNativeInfobox(note,c,image):profile(image,details);
- if(nonempty(d.summary))html+=section('Character overview',await c.value(d.summary));
- html+=await authored(note.body,c,'Character notes and backstory');
+ if(tabs){
+  const overview=(nonempty(d.profile_epithet)?'<p class="pc-epithet">'+await c.value(d.profile_epithet)+'</p>':'')+await c.value(d.summary)+(nonempty(d.backstory_summary)?'<h3>Background</h3>'+await c.value(d.backstory_summary):'');
+  html+=section('Character overview',overview);
+ }else {if(nonempty(d.summary))html+=section('Character overview',await c.value(d.summary));html+=await authored(note.body,c,'Character notes and backstory');}
  if(!c.nativeInfobox)html+=section('Related campaign notes','<div class="entity-link-grid">'+await fields(d,relatedKeys,c)+'</div>');
  if(tabs){
-  if(nonempty(d.profile_epithet))html+='<p class="pc-epithet">'+await c.value(d.profile_epithet)+'</p>';
   if(nonempty(d.profile_epigraph))html+='<blockquote class="pc-epigraph">'+await c.value(d.profile_epigraph)+'</blockquote>';
-  const profileFields=await fields(d,[['Appearance','description_appearance'],['Features','description_features'],['Personality','personality_overview'],['Key traits','key_traits'],['Motivations','motivations']],c);
-  if(profileFields)html+=section('Character profile','<div class="entity-detail-grid pc-profile-grid">'+profileFields+'</div>');
+  const personality=await fields(d,[['Personality','personality_overview'],['Defining traits','key_traits'],['Motivations','motivations']],c);
+  if(personality)html+=section('Personality and motivation','<div class="entity-detail-grid pc-profile-grid">'+personality+'</div>');
+  const appearance=await fields(d,[['Appearance','description_appearance'],['Distinctive features and equipment','description_features']],c);
+  if(appearance)html+=section('Canonical appearance','<div class="entity-detail-grid pc-profile-grid">'+appearance+'</div>');
  }
+ if(tabs)html='<div class="character-profile-stack">'+html+'</div>';
  const journals=c.notes.filter(n=>{
   if(String(n.data.type).toLowerCase()!=='playersummary'||n.data.campaign!==d.campaign||typeof n.data.character!=='string'||!dateKey(n.data.session_date))return false;
   const ref=linkTarget(n.data.character);if(!ref||ref.includes('#'))return false;
@@ -54,9 +58,11 @@ export async function renderCharacter(note:ProjectedNote,c:EntityPageContext,tab
   const rows:string[]=[];
   for(const n of journals){
    const date=dateKey(n.data.session_date)!;
-   rows.push('<details class="session-entry"><summary><span class="session-entry-title">'+c.dateLink(n,formatDate(date))+'</span></summary><div class="session-entry-inner">'+await c.value(n.data.summary)+'</div></details>');
+   const session=c.notes.find(q=>q.data.campaign===d.campaign&&String(q.data.type).toLowerCase()==='sessionsummary'&&dateKey(q.data.session_date)===date);
+   const chapter=session?.data.chapter??n.data.chapter;
+   rows.push('<tr><th scope="row"><div>'+c.dateLink(session??n,formatDate(date))+'</div>'+(nonempty(chapter)?'<div class="journal-chapter">'+await c.value(chapter)+'</div>':'')+'</th><td>'+await c.value(n.data.summary)+'</td></tr>');
   }
-  journalHtml=section('Player journals',journalListHtml(rows));
+  journalHtml=section('Player journals',journalListHtml(rows,true));
  }
  return html+(tabs?tabs.render(journalHtml):journalHtml);
 }
@@ -103,7 +109,7 @@ export async function renderFaction(note:ProjectedNote,tail:string,c:EntityPageC
  }
  if(timeline||events)html+=section('Historical faction-note accounts','<p>Preserved as recorded in the Faction note, separate from dated Tracking activity.</p><div class="session-entry-list">'+timeline+events+'</div>');
  const links=await fields(d,relatedKeys,c);if(!c.nativeInfobox&&links)html+=section('Related campaign notes','<div class="entity-link-grid">'+links+'</div>');
- html+=await authored(tail,c,'Additional authored faction notes');
+
  return html;
 }
 export async function renderItem(note:ProjectedNote,tail:string,c:EntityPageContext,tracking:{state:string;activity:string}){
@@ -140,7 +146,7 @@ export async function renderItem(note:ProjectedNote,tail:string,c:EntityPageCont
  const timeline=nonempty(d.timeline)?'<details class="session-entry"><summary><span class="session-entry-title">Stored timeline</span></summary><div class="session-entry-inner">'+await c.value(d.timeline)+'</div></details>':'';
  if(storedHistory||timeline)html+=section('Historical item-note accounts','<p>Preserved from the item note; dates and certainty are as recorded, not inferred.</p><div class="session-entry-list">'+storedHistory+timeline+'</div>');
  const links=await fields(d,relatedKeys,c);if(!c.nativeInfobox&&links)html+=section('Related campaign notes','<div class="entity-link-grid">'+links+'</div>');
- html+=await authored(tail,c,'Additional authored item notes');
+
  return html;
 }
 export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPageContext,projectedHistory?:string){
@@ -163,6 +169,6 @@ export async function renderLocation(note:ProjectedNote,tail:string,c:EntityPage
  if(projectedHistory===undefined)for(const [label,key] of pairs(d,historical))legacy+='<details class="session-entry"><summary><span class="session-entry-title">'+label+'</span></summary><div class="session-entry-inner">'+await c.value(d[key])+'</div></details>';
  if(legacy)html+=section('Stored history and discoveries','<div class="session-entry-list">'+legacy+'</div>');
  if(projectedHistory!==undefined)html+=projectedHistory;
- html+=await authored(tail,c,'Additional authored location notes');
+
  return html;
 }

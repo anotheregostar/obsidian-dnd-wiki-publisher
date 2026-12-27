@@ -57,7 +57,7 @@ export async function renderPCTabsPreview(note:ProjectedNote,c:EntityPageContext
  ];
  return renderCharacter(note,c,{timeline,relationships,backstory,render(journals){
   tabs[0][2]=journals||empty('No player journals indexed yet.');
-  return '<section class="pc-records" aria-label="Character records"><div class="pc-records-heading"><span>CHARACTER RECORDS</span><small>Read-only · Campaign preview</small></div><div class="pc-tab-list" role="tablist" aria-label="Character records">'+tabs.map(([id,label],i)=>'<button type="button" id="pc-tab-'+id+'" role="tab" aria-selected="'+(i===0)+'" aria-controls="pc-panel-'+id+'" tabindex="'+(i===0?0:-1)+'">'+label+'</button>').join('')+'</div>'+tabs.map(([id,label,content],i)=>'<div class="pc-tab-panel" role="tabpanel" id="pc-panel-'+id+'" aria-labelledby="pc-tab-'+id+'" tabindex="0"'+(i===0?'':' hidden')+'>'+content+'</div>').join('')+'</section>';
+  return '<section class="pc-records" aria-label="Character records"><div class="pc-records-heading"><span>Character Records</span><small>Read-only · Campaign preview</small></div><div class="pc-tab-list" role="tablist" aria-label="Character records">'+tabs.map(([id,label],i)=>'<button type="button" id="pc-tab-'+id+'" role="tab" aria-selected="'+(i===0)+'" aria-controls="pc-panel-'+id+'" tabindex="'+(i===0?0:-1)+'">'+label+'</button>').join('')+'</div>'+tabs.map(([id,label,content],i)=>'<div class="pc-tab-panel" role="tabpanel" id="pc-panel-'+id+'" aria-labelledby="pc-tab-'+id+'" tabindex="0"'+(i===0?'':' hidden')+'>'+content+'</div>').join('')+'</section>';
  }});
 }
 export const pcTabsCss=String.raw`

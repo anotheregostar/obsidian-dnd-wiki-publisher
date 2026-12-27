@@ -103,13 +103,13 @@ const esc=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 const plain=(s:string)=>sanitizeHtml(s,{allowedTags:[],allowedAttributes:{}}).replace(/\s+/g,' ').trim();
 export async function renderPCSceneTimeline(sessions:PCSession[],c:EntityPageContext){
  if(!sessions.length)return '';
- let html='<section class="entity-section"><h2>Timeline Summary</h2><div class="session-entry-list">';
+ let html='<section class="entity-section"><h2>Timeline Summary</h2><div class="character-timeline" data-character-timeline><div class="session-entry-list">';
  for(const [i,s] of sessions.entries()){
   const chapter=(await Promise.all(array(s.receiver?.data.chapter).filter(clean).map(async v=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'')))).join(', ');
-  html+='<details class="pc-session-group"'+(i===0?' open':'')+'><summary>'+(s.receiver?c.dateLink(s.receiver,s.date):esc(s.date))+(s.historical?' · Historical record':'')+(chapter?' <span class="pc-timeline-chapter"> · '+chapter+'</span>':'')+'</summary><div class="session-entry-list">';
+  html+='<details class="pc-session-group"'+(i===0?' open':'')+'><summary>'+(s.receiver?c.dateLink(s.receiver,s.date):esc(s.date))+(s.historical?' · Historical record':'')+(chapter?' <span class="pc-timeline-chapter"> · '+chapter+'</span>':'')+' <span class="chapter-count">'+s.scenes.length+' scenes</span></summary><div class="timeline-toolbar"><div class="timeline-actions"><button type="button" data-timeline-expand>Expand all</button><button type="button" data-timeline-collapse>Collapse all</button></div></div><div class="session-entry-list">';
   for(const scene of s.scenes){
    const r=scene.raw,title=plain(await c.value(r.title??'Recorded scene')),type=clean(r.scene_type)?r.scene_type:clean(r.type)?r.type:'';
-   html+='<details class="session-entry pc-timeline-scene"><summary><span class="session-entry-title">'+title+'</span>'+(type?'<span class="pc-relationship-status">'+esc(type)+'</span>':'')+'</summary><div class="session-entry-inner">'+await c.value(r.summary??r.description);
+   html+='<details class="session-entry pc-timeline-scene character-scene scene-'+esc(type.toLowerCase().replace(/[^a-z]/g,''))+'"><summary><span class="scene-heading"><span class="session-entry-title">'+title+'</span>'+(type?'<small>'+esc(type)+'</small>':'')+'</span>'+'</summary><div class="session-entry-inner">'+await c.value(r.summary??r.description);
    if(scene.metadata.length||scene.additional.length){
     html+='<details class="pc-scene-details"><summary>Details</summary>';
     for(const m of scene.metadata)html+='<div><strong>'+esc(m.label)+':</strong> '+await c.value(m.values.length===1?m.values[0]:m.values)+'</div>';
@@ -120,5 +120,5 @@ export async function renderPCSceneTimeline(sessions:PCSession[],c:EntityPageCon
   }
   html+='</div></details>';
  }
- return html+'</div></section>';
+ return html+'</div></div></section>';
 }

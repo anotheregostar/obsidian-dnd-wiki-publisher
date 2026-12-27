@@ -1,6 +1,6 @@
 import {array,record,type Metadata,type Note,type ProjectedNote} from '../core/model.js';
 import {dateKey,formatDate} from '../core/chronology.js';
-import {extractLegacyBody} from '../core/legacy-body.js';
+import engine from '../vendor/campaign-core/entity-activity-index/engine.js';
 import {projectItemNative,itemKnown,itemNarrative,itemNorm,itemText,type ItemGroup} from '../core/item-native-projection.js';
 import {renderCarousel} from '../ui/carousel.js';
 import {renderNativeInfobox} from '../ui/native-infobox.js';
@@ -8,7 +8,7 @@ import type {EntityPageContext} from './entity-pages.js';
 
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const human=(v:string)=>v.replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
-const section=(title:string,body:string)=>body?'<section class="entity-section"><h2>'+esc(title)+'</h2>'+body+'</section>':'';
+const section=(title:string,body:string,theme='blue')=>body?'<section class="entity-section character-card item-reading-card theme-'+theme+'"><h2>'+esc(title)+'</h2>'+body+'</section>':'';
 const fold=(title:string,body:string)=>body?'<details class="session-entry"><summary><span class="session-entry-title">'+esc(title)+'</span></summary><div class="session-entry-inner">'+body+'</div></details>':'';
 const muted=(v:string)=>'<p class="journal-empty">'+esc(v)+'</p>';
 const fields=(async (c:EntityPageContext,obj:Metadata,pairs:[string,string][])=>{
@@ -29,12 +29,13 @@ export async function itemValue(value:unknown,c:EntityPageContext):Promise<strin
  }
  return c.value(value);
 }
-const labels:Record<string,string>={custody:'Custody movement',use:'Use',outcome:'Acquisition outcome',discovery:'Discovery',identification:'Identification',attunement:'Attunement',location:'Location',state:'State change',milestone:'Milestone',scene:'Related scene',other:'Other activity',active_powers:'Power change'};
+const labels:Record<string,string>={custody:'Custody',use:'Use',outcome:'Acquisition outcome',discovery:'Discovery',identification:'Identification',attunement:'Attunement',location:'Location',state:'State',milestone:'Milestone',scene:'Related scene',other:'Other activity',active_powers:'Power change'};
 const stateLabel:Record<string,string>={identification:'Identification',attunement:'Attuned to',location:'Last known location',condition:'Condition',active_powers:'Active powers'};
 function sessionCell(note:ProjectedNote,date:string,c:EntityPageContext){
  const target=c.notes.filter(n=>n.data.type==='sessionsummary'&&n.data.campaign===note.data.campaign&&String(n.data.session_date)===date&&n.path==='1-Campaigns/'+note.data.campaign+'/1 - Session Summaries/'+date+'/'+note.data.campaign+' '+date+' Session Summary.md');
  return target.length===1?{date:c.dateLink(target[0],formatDate(date)),chapter:array(target[0].data.chapter).filter(itemKnown)}:{date:esc(formatDate(date)),chapter:[]};
 }
+const groupCategories=(g:ItemGroup)=>[...new Set([g.category,...g.rows.map(r=>engine.itemActivityCategory(r)).filter((v):v is string=>!!v)])];
 async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext){
  const r=g.row.record;
  const heading=r.action==='updated'&&r.custody==='holder_confirmed'?'Holder confirmation':labels[g.category]??human(g.category);
@@ -64,7 +65,9 @@ async function renderGroup(note:ProjectedNote,g:ItemGroup,c:EntityPageContext){
  const when=sessionCell(note,g.row.date,c),chapter=when.chapter.length?'<small class="item-activity-chapter">'+(await Promise.all(when.chapter.map(async v=>(await c.value(v)).replace(/^<p>|<\/p>\s*$/g,'')))).join(' · ')+'</small>':'';
  const distinctTitle=title&&itemNorm(title)!==itemNorm(primary)&&itemNorm(title)!==itemNorm(heading);
  const archive=g.row.path.includes('/9 - Historical Records/')?'<p class="journal-quote-context">Explicit dated historical Item-note account.</p>':'';
- return '<details class="session-entry item-native-activity"><summary><span class="session-entry-step">'+when.date+chapter+'</span><span class="session-entry-title">'+esc(heading)+(distinctTitle?' · '+esc(title):'')+'</span></summary><div class="session-entry-inner">'+archive+content+(facts.length?fold('Recorded details',facts.join('')):'')+'</div></details>';
+ const categories=groupCategories(g);
+ return '<tr class="item-native-activity" data-quest-key="'+esc(categories.join(' '))+'"><td>'+when.date+chapter+'</td><td>'+categories.map(key=>'<span class="item-category-badge item-category-'+esc(key)+'">'+esc(labels[key]??human(key))+'</span>').join('')+'</td><td>'+(heading==='Holder confirmation'?'<strong>Holder confirmation</strong> ':'')+(distinctTitle?'<strong>'+esc(title)+'</strong> ':'')+archive+content+(facts.length?fold('Recorded details',facts.join('')):'')+'</td></tr>';
+
 }
 export async function renderProjectedItem(note:ProjectedNote,tail:string,c:EntityPageContext,tracking:{state:string;activity:string},owners:Iterable<Note>):Promise<string>{
  const d=note.data,m=projectItemNative(note,c.notes,owners);
@@ -79,9 +82,8 @@ export async function renderProjectedItem(note:ProjectedNote,tail:string,c:Entit
  for(const [label,key] of [['General Overview','general_description'],['Brief Description','description'],['Short Description','short_description']]){
   const prose=await reference(d[key]);if(prose)overview+='<h3>'+label+'</h3>'+prose;
  }
- html+=section('Overview',overview);
  const abilities=await itemValue(d.abilities,c),properties=await itemValue(d.properties,c);
- html+=section('Abilities and Properties',(abilities?'<h3>Abilities</h3>'+abilities:'')+(properties?'<h3>Properties</h3>'+properties:''));
+ html+=section('Overview',overview+(abilities?'<h3>Item Abilities</h3>'+abilities:'')+(properties?'<h3>Properties</h3>'+properties:''));
  // Do not re-derive the holder. The prior pinned custody model handles
  // uncertainty, party receipt and explicit confirmation without a transfer date.
  const state=record(d.current_state)?d.current_state:{};
@@ -91,16 +93,6 @@ export async function renderProjectedItem(note:ProjectedNote,tail:string,c:Entit
  const storedAttunement=itemKnown(d.attunement)&&!itemKnown(state.attunement)?'<div class="entity-field"><span>Attunement requirement (not attuned to)</span><div>'+await itemValue(d.attunement,c)+'</div></div>':'';
  const noteState=stored+stateFields+storedAttunement;
  const storedBody=noteState||Object.keys(extras).length?'<p>Item-note reference. These are not dated Tracking movements; an attunement requirement does not identify the person attuned.</p><div class="entity-detail-grid">'+noteState+'</div>'+await itemValue(extras,c):'';
- html+=section('Current State',tracking.state+fold('Recorded Item-note State',storedBody));
- // Explicit, same-campaign inventory movements, item state, milestones and
- // related-item scenes only. No generic entity context/reference dump.
- const groups=(await Promise.all(m.groups.map(g=>renderGroup(note,g,c)))).join('');
- html+=section('Significant Activity',groups?'<div class="session-entry-list">'+groups+'</div>':muted('No significant dated item activity recorded.'));
- const lore=record(d.history_lore)?d.history_lore:undefined;
- const known=lore?await itemValue(lore.known_history,c):await itemValue(d.history_lore,c);
- const rumors=lore?await itemValue(lore.rumors_legends,c):'';
- const loreExtras=lore?Object.fromEntries(Object.entries(lore).filter(([k,v])=>!['known_history','rumors_legends'].includes(k)&&itemKnown(v))):{};
- html+=section('History & Lore',(known?'<h3>Known Lore</h3>'+known:'')+(rumors?'<h3>Rumors, Legends & Suspicions</h3>'+rumors:'')+await itemValue(loreExtras,c));
  // Earlier notes remain as reference rather than new events. Exact same-date
  // milestones already represented by Tracking are omitted, distinct ones kept.
  const history=record(d.ownership_history)?d.ownership_history:undefined;
@@ -119,7 +111,18 @@ export async function renderProjectedItem(note:ProjectedNote,tail:string,c:Entit
  if(m.ownershipReferences.length){ownership+='<h3>Other imported ownership references (not transfers)</h3><ul>';for(const row of m.ownershipReferences)ownership+='<li>'+await c.value(itemNarrative(row))+'</li>';ownership+='</ul>';}
  let earlier='';
  if(m.legacyTimeline.length){earlier='<ul>';for(const row of m.legacyTimeline)earlier+='<li>'+(row.date?esc(formatDate(row.date))+' · ':'Date not established · ')+await itemValue(row.value,c)+'</li>';earlier+='</ul>';}
- if(ownership||earlier)html+=section('Historical Item-note References','<p>These are archived accounts, not evidence of current possession or a new custody movement.</p>'+fold('Older Item-note custody references',ownership)+fold('Earlier Item-note timeline',earlier));
- if(tail.trim()){const authored=extractLegacyBody(tail);if(authored.omittedBlocks||authored.omittedControls)c.diagnostic('LEGACY_AUTHORING_CONTROLS_OMITTED');if(authored.unterminated)c.diagnostic('LEGACY_BODY_UNTERMINATED_FENCE');if(authored.markdown)html+=section('Additional authored item notes',await c.markdown(authored.markdown));}
+ html+=section('Current State',tracking.state+fold('Recorded Item-note State',storedBody)+fold('Further Ownership History',ownership),'cyan');
+ // Explicit, same-campaign inventory movements, item state, milestones and
+ // related-item scenes only. No generic entity context/reference dump.
+ html='<div class="character-profile-stack">'+html+'</div>';
+ const groups=(await Promise.all(m.groups.map(g=>renderGroup(note,g,c)))).join('');
+ const counts=new Map<string,number>();for(const g of m.groups)for(const key of groupCategories(g))counts.set(key,(counts.get(key)??0)+1);
+ const filters='<div class="timeline-toolbar"><div class="timeline-filters"><button type="button" data-quest-filter="all" aria-pressed="true">All ('+m.groups.length+')</button>'+[...counts.entries()].map(([key,n])=>'<button type="button" data-quest-filter="'+esc(key)+'" aria-pressed="false">'+esc(labels[key]??human(key))+' ('+n+')</button>').join('')+'</div></div>';
+ html+=section('Significant Activity',(groups?'<div data-quest-filter-group>'+filters+'<table class="quest-history-table item-activity-table"><thead><tr><th>Session Date / Chapter</th><th>Activity</th><th>Details</th></tr></thead><tbody>'+groups+'</tbody></table></div>':muted('No significant dated item activity recorded.'))+fold('Earlier Item-note timeline (retained reference)',earlier));
+ const lore=record(d.history_lore)?d.history_lore:undefined;
+ const known=lore?await itemValue(lore.known_history,c):await itemValue(d.history_lore,c);
+ const rumors=lore?await itemValue(lore.rumors_legends,c):'';
+ const loreExtras=lore?Object.fromEntries(Object.entries(lore).filter(([k,v])=>!['known_history','rumors_legends'].includes(k)&&itemKnown(v))):{};
+ html+=section('History & Lore',(known?'<h3>Known Lore</h3>'+known:'')+(rumors?'<h3>Rumors, Legends & Suspicions</h3>'+rumors:'')+await itemValue(loreExtras,c),'cyan');
  return html;
 }

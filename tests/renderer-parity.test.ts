@@ -30,7 +30,7 @@ test('PC scenes use explicit participation or stable linked PC activity; highlig
  const sessions=projectPCScenes(hero,[data],[],visible);
  assert.deepEqual(sessions[0].scenes.map(s=>s.id),['a','b']);
  assert.equal(sessions[0].scenes[1].metadata.find(m=>m.label==='Character Involvement')?.values[0],'Hero explicitly helped');
- const html=await renderPCSceneTimeline(sessions,ctx);assert.equal((html.match(/class="session-entry pc-timeline-scene"/g)||[]).length,2);
+ const html=await renderPCSceneTimeline(sessions,ctx);assert.equal((html.match(/class="session-entry pc-timeline-scene character-scene/g)||[]).length,2);
  assert.equal((html.match(/Same text/g)||[]).length,1);assert.match(html,/Distinct linked detail/);assert.doesNotMatch(html,/NOT_SHOWN|Mention only|Unlinked highlight|Duplicate scene/);
 });
 test('historical PC records require explicit source basis and locator and cannot duplicate current sessions',()=>{

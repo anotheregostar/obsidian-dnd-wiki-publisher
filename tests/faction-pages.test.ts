@@ -39,7 +39,8 @@ test('faction profile distinguishes stored members and direct character affiliat
  const note={...f,data:{...f.data,summary:'Exact overview',faction_identity:[{label:'Purpose',text:'Exact identity'}],assets_capabilities:{political_leverage:'Exact leverage'},faction_relationships:[{target:'[[Rival]]',status:'Neutral',nature:'Stored posture'}],rumors_secrets_hooks:{external_knowledge:['Public context'],internal_secrets:['Secret context'],plot_hooks:['Hook']},timeline:['Dated stored history'],npc_events:{'[[Meeting]]':{summary:'Stored event'}}}};
  const c:EntityPageContext={value:async x=>JSON.stringify(x??''),image:async()=>'',markdown:async x=>x,notes:v,resolve:r=>r==='Guild'?f:undefined,dateLink:(x,label)=>'<a href="'+x.slug+'.html">'+label+'</a>',diagnostic:()=>{}};
  const h=await renderFaction(note,'> Authored tail',c,{activity:'Exact activity',involvement:'Exact role',relationships:'Exact relationship',overview:''});
- for(const s of ['Exact overview','Exact identity','Exact leverage','Hero','Stored posture','Public context','Secret context','Dated stored history','Stored event','Authored tail','Exact activity','Exact role','Exact relationship'])assert.match(h,new RegExp(s));
+ for(const s of ['Exact overview','Exact identity','Exact leverage','Hero','Stored posture','Public context','Secret context','Dated stored history','Stored event','Exact activity','Exact role','Exact relationship'])assert.match(h,new RegExp(s));
+ assert.doesNotMatch(h,/Authored tail|Additional authored faction notes/);
  assert.match(h,/Known members \(faction note\)/);assert.match(h,/Affiliations recorded on character notes/);
  assert.match(h,/<details class="faction-extra"><summary>Private DM reference/);assert.doesNotMatch(h,/other.html|secret.html/);
 });

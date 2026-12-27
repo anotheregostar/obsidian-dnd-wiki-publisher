@@ -115,12 +115,7 @@ export class Renderer {
         const eventContext={...context,legacyDateMaps:coreBody,participant:async(reference:string)=>this.participant(reference,note,coreBody)};
         content=coreBody?await renderProjectedEvent(note,eventContext,[...this.core!.owners.values(),...this.core!.historicalOwners.values()]):await renderEvent(note,eventContext);
       }
-      if(coreBody){
-        // Native typed Event/Quest sections replace the old generic activity
-        // dump; authored narrative tails remain available, never raw controls.
-        const prose=coreAuthoredTail(tail);
-        if(prose)content+=await this.markdown(prose,note,next,false,true);
-      }
+      // Structured entity reading view omits supplemental authored tails.
       return content;
     }
     return this.markdown(note.body,note,next);

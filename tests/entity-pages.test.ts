@@ -37,13 +37,13 @@ test('character profile includes portrait, canonical fields, authored notes, mat
  assert.doesNotMatch(hero.html,/SCRIPT_SENTINEL|HIDDEN_ROW_SENTINEL|INPUT\[/);
  assert.equal(r.preview?.rendered,2);
 });
-test('location renderer preserves description, lore, stored encounters/discoveries and safe legacy tail',async()=>{
+test('location renderer preserves description, lore, stored encounters/discoveries and omits supplementary legacy tail',async()=>{
  const n:ProjectedNote={path:location,data:{type:'location',name:'Place',status:'Active',description:'Canonical overview',summary:'Canonical overview',physical_description:{sensory_details:'Exact description'},history_lore:{known_history:'Known lore'},encounters_events:{'Past event':'Encounter narrative'},player_discoveries:['Discovery recorded'],eai_encounters:{'Legacy event':'Legacy encounter'},related_npcs:['[[Hero]]']},body:'',title:'Place',slug:'place',assetApprovals:[]};
  const c:EntityPageContext={value:async v=>JSON.stringify(v??''),image:async()=>'',markdown:async v=>v,notes:[],resolve:()=>undefined,dateLink:()=>'',diagnostic:()=>{}};
  const html=await renderLocation(n,'> <span class="fake-header-tight">Extra notes</span>\n> Exact authored tail.\n> ```dataviewjs\n> SCRIPT_SENTINEL\n> ```',c);
  assert.equal((html.match(/Canonical overview/g)||[]).length,1);
- for(const s of ['Exact description','Known lore','Encounter narrative','Discovery recorded','Legacy encounter','Exact authored tail'])assert.match(html,new RegExp(s));
- assert.doesNotMatch(html,/SCRIPT_SENTINEL/);
+ for(const s of ['Exact description','Known lore','Encounter narrative','Discovery recorded','Legacy encounter'])assert.match(html,new RegExp(s));
+ assert.doesNotMatch(html,/SCRIPT_SENTINEL|Exact authored tail|Additional authored location notes/);
 });
 test('unknown Location Body and player Core profile use fail-closed behavior',async()=>{
  const data:Record<string,string>={[location]:fm({type:'location',template:'locationtemplate'},'```meta-bind-embed\n[[Location Body]]\n```'),'templates/Location Body.md':'unknown template'};

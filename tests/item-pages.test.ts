@@ -45,7 +45,8 @@ test('item profile displays permanent abilities and distinct historical/rumor/cu
  const n={...note,data:{...note.data,summary:'Exact item summary',abilities:['Magical ability'],properties:['Property'],rarity:'Rare',current_state:{location:'Stored location',knowledge_level:'Identified',attunement:null,active_powers:''},ownership_history:{holders:[{holder:'[[A]]',notes:'Stored ownership'}]},history_lore:{known_history:['Documented lore'],rumors_legends:[{label:'Rumor',text:'Rumor account'}]},timeline:['Recorded timeline'],related_events:['[[Event]]']},body:''};
  const c:EntityPageContext={value:async v=>JSON.stringify(v??''),image:async()=>'',markdown:async v=>v,notes:[],resolve:()=>undefined,dateLink:()=>'',diagnostic:()=>{}};
  const html=await renderItem(n,'> Additional authored detail.',c,{state:'Tracking holder separate',activity:'Tracking activity'});
- for(const s of ['Exact item summary','Magical ability','Property','Stored location','Stored ownership','Documented lore','Rumor account','Recorded timeline','Tracking holder separate','Tracking activity','Additional authored detail'])assert.match(html,new RegExp(s));
+ assert.doesNotMatch(html,/Additional authored detail|Additional authored item notes/);
+ for(const s of ['Exact item summary','Magical ability','Property','Stored location','Stored ownership','Documented lore','Rumor account','Recorded timeline','Tracking holder separate','Tracking activity'])assert.match(html,new RegExp(s));
  assert.match(html,/Stored item-note state/);assert.match(html,/Rumors and legends/);assert.match(html,/Knowledge level/);assert.doesNotMatch(html,/knowledge_level|active_powers|>Attunement</);
 });
 test('item self-links use clean canonical display name, public title remains explicitly approved',()=>{

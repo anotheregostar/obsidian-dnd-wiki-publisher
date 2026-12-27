@@ -77,7 +77,7 @@ export async function renderProjectedEvent(note:ProjectedNote,c:EventContext,own
  const model=projectEvent(note,owners,c.notes),d=note.data;
  for(const code of model.diagnostics)c.diagnostic(code);
  const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]!));
- const section=(title:string,body:string,color='plain-dark-blue')=>'<section class="callout" data-callout="'+color+'"><h2>'+title+'</h2>'+body+'</section>';
+ const section=(title:string,body:string,color='plain-dark-blue')=>'<section class="callout event-reading-card" data-callout="'+color+'"><h2>'+title+'</h2>'+body+'</section>';
  const empty=(text:string)=>'<p class="journal-empty">'+text+'</p>';
  const dateLabel=(date?:string)=>{
   if(!date)return 'Date not recorded';
@@ -103,12 +103,12 @@ export async function renderProjectedEvent(note:ProjectedNote,c:EventContext,own
   const body=await c.value(scene.summary)+
    '<details class="event-scene-details"><summary>Details</summary>'+await sceneDetails(scene.date,scene.historical)+
    await detail('Location',scene.location)+await detail('Participants',scene.participants)+'</details>';
-  timeline+='<details class="session-entry event-scene-card"><summary><span class="session-entry-title">'+esc(scene.title)+'</span><span class="session-entry-step">'+esc(scene.date)+' · '+esc(scene.category)+'</span></summary><div class="session-entry-inner">'+body+'</div></details>';
+  timeline+='<details class="session-entry event-scene-card character-scene scene-'+esc(scene.category.toLowerCase().replace(/[^a-z]/g,''))+'"><summary><span class="scene-heading"><span class="session-entry-title">'+esc(scene.title)+'</span><small>'+esc(scene.category)+'</small></span></summary><div class="session-entry-inner">'+body+'</div></details>';
  }
  const renderRef=async(r:EventReference)=>{
   return '<div class="faction-account"><p class="npc-source-label">'+esc(r.kind)+(r.person?' · '+await c.value(r.person):'')+(r.date?' · '+dateLabel(r.date):' · Date not recorded')+(r.historical?' · Historical record':'')+'</p>'+await c.value(r.text)+'</div>';
  };
- if(timeline)timeline='<div class="session-entry-list">'+timeline+'</div>';
+ if(timeline)timeline='<div data-character-timeline><div class="timeline-toolbar"><div class="timeline-actions"><button type="button" data-timeline-expand>Expand all</button><button type="button" data-timeline-collapse>Collapse all</button></div></div><div class="session-entry-list">'+timeline+'</div></div>';
  else if(model.milestones.length){
   timeline='<p class="npc-source-label">Earlier milestones from the Event note.</p>'+(await Promise.all(model.milestones.map(renderRef))).join('');
  }
@@ -119,15 +119,14 @@ export async function renderProjectedEvent(note:ProjectedNote,c:EventContext,own
   let prose='';
   for(const day of g.dates){
    const source=day.source==='legacy'?' · Earlier Event-note account':day.historical?' · Historical record':'';
-   prose+='<div class="event-person-session"><p class="npc-source-label">'+dateLabel(day.date)+source+'</p>'+await c.value(day.paragraphs.join(' '))+'</div>';
+   prose+='<div class="event-person-session">'+(g.dates.length>1?'<p class="npc-source-label">'+dateLabel(day.date)+source+'</p>':'')+await c.value(day.paragraphs.join(' '))+'</div>';
   }
   activity+='<tr><td>'+actor+'</td><td>'+prose+'</td></tr>';
  }
- html+=section('NPC/PC Involvement',activity?'<table class="event-involvement-table"><thead><tr><th scope="col">NPC / PC</th><th scope="col">Role / Action in this Event</th></tr></thead><tbody>'+activity+'</tbody></table>':empty('No explicit Event-owned participant accounts recorded. Scene participants, if recorded, are shown in the timeline.'));
+ html+=section('NPC/PC Involvement',activity?'<table class="journal-table event-involvement-table"><thead><tr><th scope="col">NPC / PC</th><th scope="col">Role / Action in this Event</th></tr></thead><tbody>'+activity+'</tbody></table>':empty('No explicit Event-owned participant accounts recorded. Scene participants, if recorded, are shown in the timeline.'));
  // These are authored Event-note references, not conclusions inferred from
  // scene participation or Tracking co-occurrence.
  html+=section('Consequences and Significance',await c.value(d.consequences),'plain-dark-cyan');
  html+=section('Hooks and Threads',await c.value(d.hooks_and_threads));
- if(model.references.length)html+=section('Historical References','<details class="session-entry"><summary><span class="session-entry-title">Additional recorded accounts ('+model.references.length+')</span></summary><div class="session-entry-inner">'+(await Promise.all(model.references.map(renderRef))).join('')+'</div></details>');
- return html;
+ return '<div class="character-profile-stack">'+html+'</div>';
 }

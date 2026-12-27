@@ -50,9 +50,9 @@ test('native Item renderer preserves pinned holder and typed state, readable pro
  const n={...note,data:{...note.data,summary:'Summary',description:'Summary',general_description:'Distinct overview',abilities:['Power'],properties:[{label:'Shield',text:'Protection'}],current_state:{attunement:'Requires attunement',knowledge_level:'Identified',other_property:'Special'},ownership_history:{discovered_by:{who:'Party',where:'Cave',during:'Battle'},holders:[{holder:'A',notes:'Older holder account'}]},timeline:[day+': Same account',oldDay+': Distinct milestone'],history_lore:{known_history:'Known lore',rumors_legends:['Rumor account']}}};
  const tracker=owner({inventory_log:[{id:'a',item:'[[Relic]]',action:'updated',custody:'holder_confirmed',certainty:'confirmed',details:'Same account',activity_id:'A1',to_holder:'[[B]]'}],entity_details:[{id:'m',entity:'Relic',section:'timeline',text:'Same account',activity_id:'A1'}]});
  const html=await renderProjectedItem(n,'Authored additional prose.',{...context,notes:[n,other]}, {state:'PINNED HOLDER — confirmation date is not a transfer date',activity:'NOT_THE_NATIVE_ACTIVITY'},[tracker]);
- for(const s of ['PINNED HOLDER','Holder confirmation','Attunement requirement \\(not attuned to\\)','Requires attunement','Other Property','Distinct overview','Earlier recorded holders','Older holder account','Distinct milestone','Known Lore','Rumor account','Authored additional prose','Significant Activity','Shield'])assert.match(html,new RegExp(s));
+ for(const s of ['PINNED HOLDER','Holder confirmation','Attunement requirement \\(not attuned to\\)','Requires attunement','Other Property','Distinct overview','Earlier recorded holders','Older holder account','Distinct milestone','Known Lore','Rumor account','Significant Activity','Shield'])assert.match(html,new RegExp(s));
  assert.equal((html.match(/Same account/g)||[]).length,1);
- assert.doesNotMatch(html,/NOT_THE_NATIVE_ACTIVITY|knowledge_level|other_property|discovered_by/);
- assert.match(html,/Historical Item-note References/);
+ assert.doesNotMatch(html,/Authored additional prose|Additional authored item notes|NOT_THE_NATIVE_ACTIVITY|knowledge_level|other_property|discovered_by/);
+ assert.match(html,/Further Ownership History/);assert.match(html,/data-quest-filter-group/);assert.match(html,/Earlier Item-note timeline/);assert.doesNotMatch(html,/Historical Item-note References/);
  assert.match(await itemValue({label:'Lore',text:'Recorded note',power_level:'Nine'},context),/Power Level/);
 });

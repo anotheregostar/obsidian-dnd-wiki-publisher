@@ -26,11 +26,11 @@ test('NPC scene and event selections require explicit actor/owner links, preserv
  assert.deepEqual(m.relationships[0].group.manualEntries.map(x=>x.label),['Persona One','Persona Two']);assert.equal(m.unresolvedManual.length,1);
  assert.ok(m.direct.some(x=>x.id==='unpaired'));assert.ok(m.diagnostics.includes('CORE_NPC_DUPLICATE_RECORD'));
 });
-test('NPC reader separates scene context, event role, stored personas, unknown dates, and direct source references',async()=>{
+test('NPC reader presents scene and event summaries without review-only history and source labels',async()=>{
  const c:EntityPageContext={notes:ns,value:async v=>Array.isArray(v)?v.join(', '):String(v??''),image:async()=>'',markdown:async v=>v,resolve:r=>ns.find(n=>n.path===r||n.title===r),dateLink:(n,label)=>'<a href="'+n.slug+'.html">'+label+'</a>',diagnostic:()=>{}};
  const h=await renderCoreNpc(npc,'',c,model());
- for(const s of ['Newest overview','Stored overview','Stored NPC note','Tracking snapshot (not a dated event)','NPC-specific recorded accounts','SCENE_CONTEXT_ONLY','ACTOR_ROLE','ARCHIVED_ACCOUNT','Persona One','Persona Two','Original interaction','Later interaction without status change','Unresolved stored relationships','Unpaired direct account'])assert.ok(h.includes(s),s);
- assert.doesNotMatch(h,/NONACTOR_SCENE|OTHER_ROLE|WRONG_DAY|ARCHIVE_SCENE|PRIVATE_SENTINEL|REVERSE_SENTINEL|DUP_A|DUP_B|TRACKING_STATE/);
+ for(const s of ['Newest overview','Stored state','Snapshot interaction','SCENE_CONTEXT_ONLY','ACTOR_ROLE','Persona One','Persona Two','Original interaction','Later interaction without status change','Unresolved stored relationships'])assert.ok(h.includes(s),s);
+ assert.doesNotMatch(h,/Stored overview|NPC-specific recorded accounts|ARCHIVED_ACCOUNT|Unpaired direct account|NONACTOR_SCENE|OTHER_ROLE|WRONG_DAY|ARCHIVE_SCENE|PRIVATE_SENTINEL|REVERSE_SENTINEL|DUP_A|DUP_B|TRACKING_STATE/);
 });
 test('canonical same-campaign alias is unique; ambiguous and hidden exact references cannot resolve',()=>{
  const resolve=makeNpcResolver(npc,ns,paths);assert.equal(resolve('[[PC Alias]]')?.path,pc.path);
