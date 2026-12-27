@@ -11,6 +11,8 @@ import {array,record,fail,type Diagnostic,type Metadata,type Note,type Projected
 import {isDmSummary,isPlayerJournal} from './summaries.js';
 import {renderDmBlock} from '../renderers/dm-ledger.js';
 import {projectNpc} from './npc-projection.js';
+import {projectSessionNative,type SessionProjection} from './session-native-projection.js';
+import {renderSessionNative} from '../renderers/session-native.js';
 import {basename,dateKey,linkTarget} from './chronology.js';
 const {buildIndex,entriesFor,questStatus,questObjectiveModel,latestKnownHolder,itemActivityGroups,itemActivityCategory,itemStateChangeModel}=engine;
 const {aggregate}=relationships;
@@ -40,7 +42,8 @@ const displayKeys=['entity','location','character','npc','quest','item','title',
 const fieldLabel=(s:string)=>s.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
 export function dynamicFence(name:string):boolean {return /^(?:session-|entity-|campaign-)/i.test(name);}
 export class CorePreview {
- private constructor(readonly index:CoreIndex,readonly owners:Map<string,Note>,readonly paths:string[],readonly diagnostics:Diagnostic[],readonly journalActors:Set<string>,readonly historicalOwners:Map<string,Note>){}
+ private constructor(readonly index:CoreIndex,readonly owners:Map<string,Note>,readonly paths:string[],readonly diagnostics:Diagnostic[],readonly journalActors:Set<string>,readonly historicalOwners:Map<string,Note>,readonly visibleNotes:ProjectedNote[]){}
+ private readonly sessionNativeCache=new Map<string,SessionProjection|undefined>();
  static async load(vault:VaultReader,paths:string[],notes:ProjectedNote[],diagnostics:Diagnostic[]):Promise<CorePreview>{
   const campaigns=new Set(notes.map(campaignOf).filter(Boolean).map(s=>s.toLowerCase()));
   const candidates=new Map<string,Note[]>();
@@ -66,7 +69,7 @@ export class CorePreview {
   for(const p of paths){const m=/^1-Campaigns\/([^/]+)\/9 - Historical Records\/(\1) (\d{4}-\d{2}-\d{2}) Historical Record\.md$/.exec(p);if(!m||!campaigns.has(m[1].toLowerCase()))continue;
    try{const n=parseNote(p,new TextDecoder().decode(await vault.read(p)));if(n.data.type!=='sessiontracking'||n.data.campaign!==m[1]||n.data.session_date!==m[3]||![undefined,1].includes(n.data.note_schema_version as number|undefined)||isHidden(n.data)||n.data.wiki&&(!record(n.data.wiki)||n.data.wiki.visibility==='hidden'))continue;historicalOwners.set(p,n);}catch{diagnostics.push({code:'CORE_HISTORICAL_OWNER_INVALID',severity:'warning'});}
   }
-  return new CorePreview(index,owners,paths,diagnostics,new Set(notes.filter(n=>['player','pc'].includes(String(n.data.type).toLowerCase())&&n.path.split('/')[1]===campaignOf(n)&&n.path.split('/')[2]==='2 - The Party'&&!isHidden(n.data)).map(n=>n.path)),historicalOwners);
+  return new CorePreview(index,owners,paths,diagnostics,new Set(notes.filter(n=>['player','pc'].includes(String(n.data.type).toLowerCase())&&n.path.split('/')[1]===campaignOf(n)&&n.path.split('/')[2]==='2 - The Party'&&!isHidden(n.data)).map(n=>n.path)),historicalOwners,notes);
  }
  private resolve(ref:unknown,campaign:string):{path:string;basename:string}|undefined{
   if(typeof ref!=='string'||!ref.trim())return undefined;
@@ -101,6 +104,25 @@ export class CorePreview {
   const keys=[...params.keys()];
   if(isDmSummary(note))return renderDmBlock(name,params,note,owner,value,code=>this.warning(code));
   if(name==='session-player-detail')return this.journalBlock(params,note,owner,date,value);
+   // Native schema-2 Session Summary receiver. Preserve legacy and Long
+   // Summary compatibility paths unless their own renderer is independently
+   // verified. Explicit mismatched owners never reach the new widgets.
+   if(note.data.type==='sessionsummary'&&note.data.note_schema_version===2){
+    if(!this.sessionNativeCache.has(note.path))this.sessionNativeCache.set(note.path,projectSessionNative(note,owner,[...this.owners.values()],this.visibleNotes,this.paths));
+    const native=this.sessionNativeCache.get(note.path);
+    if(!native){this.warning('CORE_SESSION_NATIVE_OWNER_UNVERIFIED');return '<p>Verified Session Tracking source unavailable for this preview.</p>';}
+    let selected:string|undefined;
+    if(name==='session-dashboard'&&keys.every(k=>['layout','theme','cards'].includes(k))&&params.get('cards')==='party, location, quests, discovery')selected='dashboard';
+    if(name==='session-report'&&keys.every(k=>k==='section')&&Object.hasOwn(native.reports,params.get('section')??''))selected=params.get('section');
+    if(name==='session-embed'&&keys.every(k=>['view','source'].includes(k))&&['timeline','highlights','handoff','mysteries'].includes(params.get('view')??'')){
+     const source=params.get('source');
+     if(source&&norm(linkTarget(source.replace(/^["']|["']$/g,'')))!==norm(owner.path))return this.unsupported();
+     selected=params.get('view')==='mysteries'?'unresolved':params.get('view');
+    }
+    if(name==='session-player-highlights'&&keys.every(k=>['quotes','summary'].includes(k))&&['true','false',undefined].includes(params.get('quotes'))&&['full',undefined].includes(params.get('summary')))selected='spotlights';
+    if(selected)return renderSessionNative(selected,native,value,params.get('quotes')!=='false');
+    return this.unsupported();
+   }
   if(name==='session-dashboard'){
    if(keys.some(k=>!['layout','theme','cards'].includes(k))||params.get('cards')!=='party, location, quests, discovery')return this.unsupported();
    const md=owner.data;
