@@ -17,8 +17,8 @@ Waterdeep|Items|Who has the Stone of Golorr?|Stone of Golorr|Laeral Silverhand
 Waterdeep|Items|Who currently has the Dragonstaff?|Dragonstaff of Ahghairon|Barok Clanghammer
 Waterdeep|Items|What can the Stone of Golorr do?|Stone of Golorr|Reads the memories;Legend Lore
 Waterdeep|Items|Where did we find the Bag of Holding?|Bag of Holding|Old Tower in the Dock Ward
-Waterdeep|Items|Where is Yalah's Necklace now?|Yalah's Necklace|Tinkler Rebecca Dawn
-Waterdeep|Items|Who is carrying the Spell Arrows?|Spell Arrows|Pip Bellycobble
+Waterdeep|Items|Where is Yalah's Necklace now?|Yalah's Necklace|Tinkler
+Waterdeep|Items|Who is carrying the Spell Arrows?|Spell Arrows|Pip
 Waterdeep|Items|What items does Saman have?|Bag of Holding|Bag of Holding;Saman
 Waterdeep|Items|What kind of item is the Ioun Stone of Reserve?|Ioun Stone of Reserve|Wondrous Item
 Waterdeep|Quests|Which quests are still active?|Collect the Caches;Free Lif from the Trollskull Manor Disturbance;Investigate the Icewind Dale Curse;Stop the Arcane Brotherhood Expedition|Collect the Caches;Free Lif;Icewind Dale Curse;Arcane Brotherhood Expedition
@@ -34,7 +34,7 @@ Waterdeep|Locations|Which factions are known in the Dock Ward?|Dock Ward|Zhentar
 Waterdeep|Locations|What is the Scarlet Marpenoth?|Scarlet Marpenoth|Submersible
 Waterdeep|Locations|Where is Revel's End?|Revel's End|Icewind Dale
 Waterdeep|Locations|Show the physical features of Trollskull Manor|Trollskull Manor|Creaking floorboards;old pipe smoke
-Waterdeep|Factions|Who are the members of the Harpers?|Harpers|Saman Mirza;Thorvin Twinbeard
+Waterdeep|Factions|Who are the members of the Harpers?|Harpers|Saman;Thorvin Twinbeard
 Waterdeep|Factions|Who leads Bregan D'aerthe?|Bregan D'aerthe|Jarlaxle
 Waterdeep|Factions|What territory does the Sea Maidens' Fair control?|Sea Maidens' Fair|Eyecatcher;Scarlet Marpenoth
 Waterdeep|Factions|Who are the stored rivals of City Watch?|City Watch|Zhentarim;Xanathar Guild
@@ -89,7 +89,7 @@ Candlekeep|Events|When did the Coast Way Ambush and Book Theft happen?|Coast Way
 Candlekeep|Events|Where was the Discovery of the Black Moss Cave?|Discovery of the Black Moss Cave|Canal Bridge
 Candlekeep|Events|Who participated in Corvalla's Confession?|Corvalla's Confession|Carric;Lumpy
 Candlekeep|Sessions|What happened last session?|Candlekeep 2026-08-07 Session Summary|Astra;Kerrig;Mind-Guarding Draughts
-Candlekeep|Sessions|What were the key events of last session?|Candlekeep 2026-08-07 Session Summary|Astra recalls Vermillion;Kerrig prepares protection for sleep|6
+Candlekeep|Sessions|What were the key events of last session?|Candlekeep 2026-08-07 Session Summary|Investigation in Mairin|1
 Candlekeep|Sessions|What quest updates did we have in the last session?|Candlekeep 2026-08-07 Session Summary|Protect the Caravan Routes;Investigate Vermillion|2
 Candlekeep|Sessions|Recap July 25 2026|Candlekeep 2026-07-25 Session Summary|Amberdune Pack;Alchrist;Helm of Comprehend Languages
 Candlekeep|Sessions|Which items did we get on July 25 2026?|Candlekeep 2026-07-25 Session Summary|Helm of Comprehend Languages

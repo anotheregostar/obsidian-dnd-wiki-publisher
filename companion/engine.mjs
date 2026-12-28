@@ -410,19 +410,22 @@ export class CompanionEngine {
     if(!campaign)return result('Choose a campaign for the recorded inventory.',[],'ambiguous');
     const pcs=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='player');
     const parties=unique(pcs.map(d=>d.fields.Party).filter(v=>!isUnknown(v)));
-    let holder=null;
+    let holder=null,holderDoc=null;
     if(name){
       const party=parties.find(p=>partyKey(p)===partyKey(name));
       if(party)holder=party;
       else{
         const a=this.naturalChoose(name,campaign,['player','npc','faction']);if(a.error)return a.error;
-        holder=a.d.title;
+        holder=a.d.title;holderDoc=a.d;
       }
     }
     const names=holder?[holder]:[...parties,...pcs.map(d=>d.title),'The Party'];
     const entries=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='item'&&(!filter||itemTypeMatches(d,filter))).filter(d=>{
       const stored=d.fields['Stored holder']??'';
-      return (!holder&&/\bin party(?: s)? possession\b/.test(normalize(d.status)))||names.some(n=>hasPhrase(normalize(stored),normalize(n)));
+      if((!holder&&/\bin party(?: s)? possession\b/.test(normalize(d.status)))||names.some(n=>hasPhrase(normalize(stored),normalize(n))))return true;
+      // Only uniquely matched exact aliases in this campaign; no fuzzy custody guesses.
+      const candidates=this.matches(stored,campaign,['player','npc','faction']).filter(x=>x.score===100);
+      return candidates.length===1&&(holderDoc?candidates[0].d.id===holderDoc.id:!holder&&pcs.some(pc=>pc.id===candidates[0].d.id));
     });
     if(!entries.length)return result('No matching stored item-note holder is documented for '+(holder||'the party')+'. That does not establish an empty inventory.',[],'not-found');
     const shown=entries.slice(0,10);

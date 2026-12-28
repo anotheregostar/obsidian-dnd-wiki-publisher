@@ -1,12 +1,12 @@
 # Scope|question|kind|source note titles separated by ;|visible fact fragments separated by ;
-Waterdeep|Who has the dagger?|lookup|Davil Starsong's Dagger|Pip Bellycobble
+Waterdeep|Who has the dagger?|lookup|Davil Starsong's Dagger|Pip
 Candlekeep|Who has the shield?|ambiguous|Black Dragon Scale Shield;Brass Dragon Scale Shield|Black Dragon Scale Shield;Brass Dragon Scale Shield
 Candlekeep|Which shield does Carric have?|lookup|Brass Dragon Scale Shield|Brass Dragon Scale Shield;Carric
 Waterdeep|Where is the ward?|ambiguous|Castle Ward;Dock Ward;Sea Ward|Castle Ward;Dock Ward;Sea Ward
 Waterdeep|Where is the theatre?|lookup|Seven Masks Theatre|Waterdeep
 Waterdeep|Who is the captain?|ambiguous|Captain Lorith Farn;Jarlaxle|Captain Lorith Farn;Jarlaxle
 Waterdeep|What is the status of the manor quest?|lookup|Free Lif from the Trollskull Manor Disturbance|Active
-Waterdeep|What is the current holder of the necklace?|lookup|Yalah's Necklace|Tinkler Rebecca Dawn
+Waterdeep|What is the current holder of the necklace?|lookup|Yalah's Necklace|Tinkler
 Candlekeep|Who has the dragon scale shield?|ambiguous|Black Dragon Scale Shield;Brass Dragon Scale Shield|Black Dragon Scale Shield;Brass Dragon Scale Shield
 Candlekeep|What can the sword do?|ambiguous|Thorn of Last Muster;Weapon of Warning (Longsword)|Thorn of Last Muster;Weapon of Warning
 Waterdeep|What level has Cote reached?|lookup|Cote|5

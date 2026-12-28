@@ -39,6 +39,7 @@ def validate_companion(files,pages,version):
   if not name.startswith(prefix) or name in expected or name not in names or not STATIC.fullmatch(name):raise SystemExit('Unsafe Companion asset')
   expected.add(name);raw=files[name].read_bytes()
   if len(raw)!=meta['bytes'] or hashlib.sha256(raw).hexdigest()!=meta['sha256']:raise SystemExit('Companion asset checksum mismatch')
+  if re.search(rb'1-Campaigns/|transcript_reference|transcript reference|beat_id|Final Transcript\.md|file://|obsidian://|[A-Za-z]:\\\\|github_pat_[A-Za-z0-9_]{30,}|gh[pousr]_[A-Za-z0-9]{25,}|sk-(?:proj-)?[A-Za-z0-9_-]{30,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',raw,re.I) or re.search(rb'\bDM [A-Z][a-z]+\b',raw):raise SystemExit('Sensitive Companion derivative data requires review')
   return json.loads(raw)
  for campaign,entry in manifest['campaigns'].items():
   prefix='companion/'+campaign.lower()+'/'
@@ -59,7 +60,7 @@ def validate_companion(files,pages,version):
     asset=image['asset']
     if not ASSET.fullmatch(asset) or asset not in files or ('src',asset) not in refs:raise SystemExit('Companion image is not an approved rendered asset')
    for renderer in full.get('renderers',[]):
-    if (d['kind']!='sessionsummary' and not (d['kind']=='player' and renderer['heading']=='Timeline Summary')) or (renderer['anchor'] is not None and renderer['anchor'] not in pages[d['id']+'.html'].ids):raise SystemExit('Invalid Companion renderer anchor')
+    if (d['kind'] not in ('sessionsummary','longsummary','playersummary') and not (d['kind']=='player' and renderer['heading']=='Timeline Summary')) or (renderer['anchor'] is not None and renderer['anchor'] not in pages[d['id']+'.html'].ids):raise SystemExit('Invalid Companion renderer anchor')
     for rec in renderer['records']:
      if not isinstance(rec['title'],str) or not rec['title']:raise SystemExit('Invalid Companion render record')
      if any(link['id'] not in routes or ('href',link['id']+'.html') not in refs for link in rec.get('links',[])):raise SystemExit('Non-visible or missing Companion render link')
