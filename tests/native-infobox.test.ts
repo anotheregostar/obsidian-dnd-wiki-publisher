@@ -23,3 +23,16 @@ test('empty fields and missing illustration preserve a usable card',async()=>{
  const h=await renderNativeInfobox(note('location',{primary_image:'[[unavailable.png]]'}),ctx,'');
  assert.match(h,/native-no-image/);assert.match(h,/Illustration unavailable/);assert.match(h,/No details recorded/);assert.match(h,/No stored related notes/);
 });
+
+test('Compendium places artwork and identity side by side, preserves both panels, and stacks on narrow cards',async()=>{
+ const h=await renderNativeInfobox(note('faction',{faction_type:'Guild',influence_scope:'Regional',description_summary:'A guild',related_npcs:['Member']}),ctx,'<img src="assets/picture.png">');
+ assert.match(h,/native-layout-d/);assert.match(h,/native-info-description/);assert.match(h,/data-ci-panel="details"[^>]*>[\s\S]*Faction type[\s\S]*Guild/);assert.match(h,/data-ci-panel="related"[^>]*>[\s\S]*Member/);
+ assert.ok(nativeInfoboxCss.includes('.native-layout-d .native-info-header{grid-column:2;grid-row:1'));
+ assert.ok(nativeInfoboxCss.includes('.native-layout-d .native-info-art{grid-column:1;grid-row:1'));
+ assert.ok(nativeInfoboxCss.includes('.native-layout-d .native-info-facts{display:none}'));
+ assert.ok(nativeInfoboxCss.includes('.native-layout-d .native-info-tabs,.native-layout-d .native-info-panel{grid-column:1/-1'));
+ assert.ok(nativeInfoboxCss.includes('@container(max-width:340px)'));
+ const missing=await renderNativeInfobox(note('faction',{description_summary:'A guild'}),ctx,'');
+ assert.match(missing,/native-no-image/);
+ assert.ok(nativeInfoboxCss.includes('.native-layout-d.native-no-image .native-info-header{grid-column:1/-1}'));
+});
