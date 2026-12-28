@@ -8,7 +8,7 @@ import { renderEvent,renderProjectedEvent } from '../renderers/event.js';
 import { bodyContracts, bodyType, structuralBody, coreBodyTail, coreAuthoredTail } from './templates.js';
 import { linkTarget } from './chronology.js';
 import { renderPlayerJournal } from '../renderers/player-journal.js';
-import { renderChapter } from '../renderers/chapter.js';
+import { renderChapterNative } from '../renderers/chapter-native.js';
 import MarkdownIt from 'markdown-it';
 import sanitizeHtml from 'sanitize-html';
 import { array, ExportError, fail, record, type Audience, type ProjectedNote, type Diagnostic, type Metadata } from './model.js';
@@ -80,7 +80,7 @@ export class Renderer {
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');
         const remainder=(tail??'').replace(/<!--[\s\S]*?-->/g,'').trim();
         if(remainder)fail('UNSUPPORTED_CHAPTER_BODY');
-        return renderChapter(note,this.entityContext(note,next),this.core.owners);
+        return renderChapterNative(note,this.entityContext(note,next),this.core.owners);
       }
       if(type==='faction'){
         if(!coreBody||this.audience!=='dm'||!this.core)fail('CORE_PLAYER_REVIEW_REQUIRED');

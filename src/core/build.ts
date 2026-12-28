@@ -1,6 +1,7 @@
 import {rewritePcLinks} from './pc-labels.js';
 import { readerCss,characterTimelineScript,readerPage,readerHome,type ReaderGroups,type ReaderLink } from '../ui/reader.js';
 import {sessionNativeCss,sessionNativeScript} from '../ui/session-native.js';
+import {chapterNativeCss} from '../renderers/chapter-native.js';
 import { loadInventory, type InventoryEntry } from './inventory.js';
 import { dateKey } from './chronology.js';
 import { isCharacterNote } from '../renderers/entity-pages.js';
@@ -148,7 +149,7 @@ export async function build(vault:VaultReader,options:BuildOptions):Promise<Buil
     files.set('web-navigation.js',enc.encode(webNavigationScript));
   }else files.set('index.html',enc.encode(siteDocument('DnD Wiki',nav+'</ul>')));
   const linkCss=options.campaignPreview?nativeWikilinkCss(previewPages.filter(p=>p.link.status==='rendered').map(p=>visible.get(p.entry.path)!)):'';
-  files.set('site.css',enc.encode(siteCss+carouselCss+readerCss+sessionNativeCss+nativeInfoboxCss+(options.pcTabsPreview?pcTabsCss+relationshipCss:'')+linkCss+(options.campaignPreview?dashboardCss+webNavigationCss:'')));
+  files.set('site.css',enc.encode(siteCss+carouselCss+readerCss+sessionNativeCss+chapterNativeCss+nativeInfoboxCss+(options.pcTabsPreview?pcTabsCss+relationshipCss:'')+linkCss+(options.campaignPreview?dashboardCss+webNavigationCss:'')));
   if([...files.values()].some(b=>new TextDecoder().decode(b).includes('class="wiki-carousel"')))files.set('carousel.js',enc.encode(carouselScript));
   if([...files.values()].some(b=>new TextDecoder().decode(b).includes('class="wiki-infobox ')))files.set('infobox.js',enc.encode(nativeInfoboxScript));
   if(options.campaignPreview)files.set('navigation.js',enc.encode(navigationScript));
