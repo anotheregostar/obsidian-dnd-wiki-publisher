@@ -4,6 +4,7 @@ import {project} from '../core/visibility.js';
 import {basename,dateKey,formatDate,linkTarget} from '../core/chronology.js';
 import {escape,type Renderer} from '../core/render.js';
 import type {Assets} from '../core/assets.js';
+import type {Resolver} from '../core/links.js';
 import type {InventoryEntry} from '../core/inventory.js';
 
 export type DashboardKind='campaignhub'|'partydashboard';
@@ -107,7 +108,8 @@ async function sessions(rows:Row[],renderer:Renderer,campaign?:string,limit=5){
  if(!rs.length)return '<p class="dash-muted">No available session summaries.</p>';
  return '<div class="dash-sessions">'+(await Promise.all(rs.map(async({n,c,date,long,journals})=>{
   const title=typeof n.data.session_title==='string'&&n.data.session_title.trim()?n.data.session_title:typeof n.data.dashboard_title==='string'&&n.data.dashboard_title.trim()?n.data.dashboard_title:'Session summary';
-  const present=await value(renderer,n,n.data.pcs_present),absent=await value(renderer,n,n.data.pcs_absent);
+  const attendance=n.data.note_schema_version===2?renderer.core?.sessionAttendance(n):{present:n.data.pcs_present,absent:n.data.pcs_absent};
+  const present=await value(renderer,n,attendance?.present),absent=await value(renderer,n,attendance?.absent);
   return '<article class="dash-session"><div class="dash-session-date">'+escape(dateLabel(date))+(campaign?'':' · '+escape(c))+'</div><h3>'+link(n,title)+'</h3>'+chips([link(n,'Session summary'),...(long?[link(long,'Long summary')]:[])])+(present?'<div class="dash-attendance"><span>Characters present</span>'+present+'</div>':'')+(absent?'<div class="dash-attendance"><span>Characters absent</span>'+absent+'</div>':'')+(journals.length?'<details class="dash-journals"><summary>'+journals.length+' player journals</summary>'+chips(journals.map(j=>link(j,basename(linkTarget(j.data.character))||j.title)))+'</details>':'')+'</article>';
  }))).join('')+'</div>';
 }
@@ -128,14 +130,32 @@ async function recent(rows:Row[],renderer:Renderer,kind:string,campaign?:string)
  const note=campaign&&kind==='quest'?'Ordered by recorded quest/session date (or stored last update); original filesystem creation dates are not portable.':campaign&&kind==='event'?'Ordered by first recorded session date.':'Ordered by stored last update.';
  return '<details class="dash-recent-group" open><summary>Recent '+label+' <span>'+notes.length+'</span></summary><p class="dash-muted dash-order">'+escape(note)+'</p>'+(cards.join('')||'<p class="dash-muted">No available records.</p>')+'</details>';
 }
+export function chapterRelatedLinks(n:ProjectedNote,raw:unknown,rows:Row[],resolver:Resolver){
+ const rendered=new Set(rows.map(r=>r.note.path)),links:string[]=[],seen=new Set<string>();let omitted=0;
+ for(const val of array(raw)){
+  const match=typeof val==='string'?/^\[\[([^\[\]|#\r\n]+)(?:\|([^\[\]|#\r\n]+))?\]\]$/.exec(val.trim()):null;
+  if(!match){omitted++;continue;}
+  try{
+   const found=resolver.find(match[1],n.path);
+   if(!found||!rendered.has(found.path)){omitted++;continue;}
+   const rawLabel=match[2]??found.title;
+   const label=/^\[\[([^\[\]|#\r\n]+)(?:\|([^\[\]|#\r\n]+))?\]\]$/.exec(rawLabel);
+   const display=label?(label[2]??label[1]):rawLabel;
+   const k=found.slug+'|'+display;if(seen.has(k))continue;seen.add(k);
+   links.push('<li>'+link(found,display)+'</li>');
+  }catch(e){if(!(e instanceof ExportError))throw e;omitted++;}
+ }
+ return {html:links.length?'<ul>'+links.join('')+'</ul>':'',omitted};
+}
 async function chapters(rows:Row[],renderer:Renderer,campaign:string){
  const ns=getKind(rows,'chapter',campaign);
  const all=sessionRows(rows,campaign,Number.MAX_SAFE_INTEGER);
  const member=(n:ProjectedNote)=>all.filter(s=>array(s.n.data.chapter).some(r=>refPath(r,campaign,'0 - '+campaign+' Hub/1 - Chapters')===n.path)).sort((a,b)=>b.date.localeCompare(a.date));
  ns.sort((a,b)=>(member(a).at(-1)?.date??'9999').localeCompare(member(b).at(-1)?.date??'9999')||sortTitle(a,b));
  return '<div class="dash-chapters">'+(await Promise.all(ns.map(async n=>{
-  const ss=member(n);const rels=[];
-  for(const [k,label] of [['related_quests','Quests'],['related_npcs','NPCs'],['related_events','Events'],['related_locations','Locations'],['related_items','Items'],['related_factions','Factions']]){const v=await value(renderer,n,n.data[k]);if(v)rels.push('<div class="dash-extra"><span>'+label+'</span>'+v+'</div>');}
+  const ss=member(n);const rels=[];let omitted=0;
+  for(const [k,label] of [['related_quests','Quests'],['related_npcs','NPCs'],['related_events','Events'],['related_locations','Locations'],['related_items','Items'],['related_factions','Factions']]){const v=chapterRelatedLinks(n,n.data[k],rows,renderer.resolver);omitted+=v.omitted;if(v.html)rels.push('<div class="dash-extra"><span>'+label+'</span>'+v.html+'</div>');}
+  if(omitted)rels.push('<p class="dash-muted dash-unavailable-summary">'+omitted+' reference'+(omitted===1?' has':'s have')+' no available wiki page.</p>');
   return '<article class="dash-chapter"><h3>'+link(n)+'</h3>'+ (ss.length?chips(ss.map(s=>link(s.long??s.n,dateLabel(s.date)))):'<p class="dash-muted">No linked canonical session summary.</p>')+(rels.length?'<details><summary>Related records</summary>'+rels.join('')+'</details>':'')+'</article>';
  }))).join('')+'</div>';
 }

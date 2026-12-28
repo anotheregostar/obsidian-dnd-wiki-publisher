@@ -94,6 +94,17 @@ export class CorePreview {
  private owner(note:ProjectedNote):Note|undefined{
   const date=dateKey(note.data.session_date);return date?this.owners.get(campaignOf(note).toLowerCase()+'|'+date):undefined;
  }
+ private nativeSessionProjection(note:ProjectedNote,owner:Note):SessionProjection|undefined{
+  if(!this.sessionNativeCache.has(note.path))this.sessionNativeCache.set(note.path,projectSessionNative(note,owner,[...this.owners.values()],this.visibleNotes,this.paths));
+  return this.sessionNativeCache.get(note.path);
+ }
+ /** Schema-2 dashboard attendance is the same canonical, typed projection used by the session report. */
+ sessionAttendance(note:ProjectedNote):{present:unknown[]|undefined;absent:unknown[]|undefined}|undefined{
+  if(note.data.note_schema_version!==2)return;
+  const owner=this.owner(note),p=owner&&this.nativeSessionProjection(note,owner);
+  if(!p)return;
+  return {present:p.lists.pcs_present,absent:p.lists.pcs_absent};
+ }
  private warning(code:string){this.diagnostics.push({code,severity:'warning'});}
  async block(name:string,config:string,note:ProjectedNote,value:(v:unknown)=>Promise<string>):Promise<string>{
   const params=new Map<string,string>();for(const l of config.trim().split(/\r?\n/).filter(Boolean)){
@@ -109,8 +120,7 @@ export class CorePreview {
    // native presentation. Long Summary and journals retain their own adapters.
    // A legacy receiver must explicitly reference its exact dated owner.
    if(['sessionsummary','longsummary'].includes(String(note.data.type))&&(note.data.note_schema_version===2||Object.hasOwn(note.data,'session_tracking_note'))){
-    if(!this.sessionNativeCache.has(note.path))this.sessionNativeCache.set(note.path,projectSessionNative(note,owner,[...this.owners.values()],this.visibleNotes,this.paths));
-    const native=this.sessionNativeCache.get(note.path);
+    const native=this.nativeSessionProjection(note,owner);
     if(!native){this.warning('CORE_SESSION_NATIVE_OWNER_UNVERIFIED');return '<p>Verified Session Tracking source unavailable for this preview.</p>';}
     let selected:string|undefined;
     if(name==='session-dashboard'&&keys.every(k=>['layout','theme','cards'].includes(k))&&params.get('cards')==='party, location, quests, discovery')selected='dashboard';
