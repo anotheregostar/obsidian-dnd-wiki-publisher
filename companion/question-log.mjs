@@ -16,6 +16,8 @@ export function logEnabled(env){
  return env.QUESTION_LOG_ENABLED==='true'&&env.QUESTION_LOG_NOTICE_ACKNOWLEDGED==='true'&&!!env.QUESTION_LOG;
 }
 export function auditNotice(env){
+ // A server-wide notice is still required before enabling private storage.
+ if(env.COMPANION_REPEAT_PRIVACY_NOTICES==='false')return '';
  return logEnabled(env)?'Private question diagnostics enabled ('+retentionDays(env)+' days). Avoid personal information.\n\n':'';
 }
 // Best-effort sanitization. Exact question wording matters for debugging spelling
