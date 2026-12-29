@@ -3,6 +3,7 @@ import {discordLinkedText,kindColor,wikiUrl} from './answer-links.mjs';
 import {createReleaseLoader,citationUrl,WIKI} from './release.mjs';
 import {createSynthesizer} from './ai.mjs';
 import {COMMANDS} from './commands.mjs';
+import {helpData} from './help.mjs';
 import {answerConversation,createContextStore} from './conversation.mjs';
 import {createFeedbackStore,feedbackEnabled,feedbackNotice,feedbackRow,reasonRow,parseFeedbackInteraction,feedbackRetention} from './feedback.mjs';
 import {createQuestionLogger,logEnabled,auditNotice,auditOutcome,eventId} from './question-log.mjs';
@@ -216,6 +217,11 @@ export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}
     const config=settings(env),guild=config[body.guild_id];
     if(!body.guild_id||!Object.hasOwn(config,body.guild_id)||!guild||!Object.hasOwn(guild,body.channel_id))return denied('Companion is not enabled in this channel.');
     if(!Array.isArray(body.data.options??[]))return denied('Invalid command options.');
+    if(body.type===2&&body.data.name==='ob-help'){
+      if((body.data.options||[]).length)return denied('Invalid help options.');
+      const help=helpData(env,guild[body.channel_id],false);
+      return help?json({type:4,data:help}):denied('No campaign is enabled in this channel.');
+    }
     const opts=feedback?{campaign:feedback.campaign}:button?{question:'Page '+(Number(button[3])+1),campaign:button[1]==='w'?'Waterdeep':'Candlekeep'}:pick?{question:pick[3]==='6'?'something else':String(Number(pick[3])+1),campaign:pick[1]==='w'?'Waterdeep':'Candlekeep'}:Object.fromEntries((body.data.options||[]).map(o=>[o.name,o.value]));
     if(Object.entries(opts).some(([k,v])=>!['name','target','date','question','campaign','share','ai','renderer'].includes(k)||(k==='share'||k==='ai'?typeof v!=='boolean':typeof v!=='string'||v.length>400)))return denied('Invalid command options.');
     const configured=guild[body.channel_id];
