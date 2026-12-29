@@ -23,6 +23,8 @@ export function feedbackEnabled(env){
  return env.COMPANION_FEEDBACK_ENABLED==='true'&&env.COMPANION_FEEDBACK_NOTICE_ACKNOWLEDGED==='true'&&!!env.FEEDBACK_DB;
 }
 export function feedbackNotice(env){
+ // A server-wide notice is still required before enabling private storage.
+ if(env.COMPANION_REPEAT_PRIVACY_NOTICES==='false')return '';
  return 'Feedback: answer held privately for 10 min; clicked ratings kept '+feedbackRetention(env)+' days. Avoid personal details.\n\n';
 }
 export function feedbackRow(campaign,nonce){
