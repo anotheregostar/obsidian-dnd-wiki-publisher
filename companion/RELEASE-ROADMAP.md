@@ -18,4 +18,4 @@
 - [ ] Review the next batch of meaningful player feedback and verify fixes.
 - [ ] Reconcile the historic fixture/test discrepancies separately; do not mask failures.
 - [ ] Keep full wiki renderer parity, campaign index release checks, and Companion source synchronised.
-- [ ] Confirm before pushing this source-only checkpoint to the public publisher repository.
+- [x] Brian approved public source-only checkpoint publication on December 30, 2026.
