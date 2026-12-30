@@ -2,6 +2,7 @@
 // The catalogue is generated from visible rendered HTML, not raw vault notes.
 import {normalize,result,ref} from './engine.mjs';
 import {sessionDate} from './natural-language.mjs';
+import {cardPages} from './presentation.mjs';
 export const VIEW_ID=/^(?:catalogue|infobox|overview|heading-\d+|read-section-\d+)(?:-group-\d+)?$/;
 const KINDS=['npc','player','quest','event','location','item','faction','chapter','sessionsummary','longsummary','playersummary','campaignhub','partydashboard'];
 const ALIASES={
@@ -92,29 +93,6 @@ function viewScore(v,selector){
  if(phrase(full,query)||aliases.some(a=>phrase(full,a)))return 50;
  return 0;
 }
-const split=(value,max=540)=>{
- const out=[];let remain=String(value||'');
- while(remain.length>max){let i=remain.lastIndexOf('\n',max);if(i<max*.55)i=remain.lastIndexOf(' ',max);if(i<max*.55)i=max;out.push(remain.slice(0,i).trim());remain=remain.slice(i).trim();}
- if(remain)out.push(remain);return out;
-};
-function units(records){
- const rows=[];
- for(const row of records){
-  let fields=[],count=0,parts=[];
-  const flush=()=>{if(fields.length)parts.push(fields);fields=[];count=0;};
-  for(const f of row.fields||[]){
-   for(const [i,part] of split(f.value).entries()){
-    const label=String(f.label||'Recorded content').slice(0,80)+(i?' (continued)':'');
-    const cost=label.length+part.length+3;
-    if(fields.length&&count+cost>690)flush();
-    fields.push({label,value:part});count+=cost;
-   }
-  }
-  flush();
-  for(const [i,part] of parts.entries())if(part.length)rows.push({title:row.title+(parts.length>1?' · part '+(i+1)+'/'+parts.length:''),fields:part,links:i===0?row.links||[]:[]});
- }
- return rows;
-}
 function listView(e,d){
  const records=(d.views||[]).map(v=>({title:v.heading,fields:[{label:'Format',value:v.format},{label:'Entries',value:String(v.records.length)}],links:[]}));
  if(d.images?.length)records.push({title:'Artwork',fields:[{label:'Format',value:'published image gallery'},{label:'Images',value:String(d.images.length)}],links:[]});
@@ -131,10 +109,10 @@ export async function rendererPage(e,c,docId,viewId,index=0,nonce=null){
  if(!view||!view.records.length)return result('This published note has no matching renderer data. The wiki source is available here.',[ref(d)],'not-found');
  const children=view.id!=='catalogue'&&view.format==='directory'?(d.views||[]).filter(x=>x.heading.startsWith(view.heading+' / ')&&x.format!=='directory'):[];
  const records=children.length?children.flatMap(child=>child.records.map(r=>({...r,title:child.heading.split(' / ').at(-1)+' · '+r.title}))):view.records;
- const rows=units(records),size=4,total=Math.max(1,Math.ceil(rows.length/size));if(index>=total)return result('That renderer page is outside the available range.',[ref(d,view)],'invalid');
- const start=index*size,end=Math.min(start+size,rows.length),source=ref(d,view),page={docId:d.id,viewId:view.id,index,total,start:start+1,end,totalRows:rows.length,records:records.length,nonce:nonce||null};
+ const pages=cardPages(records,1900,4),total=pages.length;if(index>=total)return result('That renderer page is outside the available range.',[ref(d,view)],'invalid');
+ const rows=pages[index],start=pages.slice(0,index).reduce((n,p)=>n+p.length,0),end=start+rows.length,source=ref(d,view),page={docId:d.id,viewId:view.id,index,total,start:start+1,end,totalRows:pages.reduce((n,p)=>n+p.length,0),records:records.length,nonce:nonce||null};
  const text=d.title+' — '+view.heading+' · '+(children.length?'section collection':view.format)+' · '+records.length+' recorded entries. Page '+(index+1)+' of '+total+'.'+(total>1?' Use Next/Previous or ask “next page”.':'')+' Open the linked wiki for the full renderer.';
- return result(text,[source],'lookup',{cards:{title:docId===d.id?d.title+' · '+view.heading:view.heading,ref:source,records:rows.slice(start,end),detailStyle:'renderer-catalogue'},page,subjects:[d.id],followUp:{intent:'render-view',name:d.id,selector:view.id}});
+ return result(text,[source],'lookup',{cards:{title:docId===d.id?d.title+' · '+view.heading:view.heading,ref:source,records:rows,detailStyle:'renderer-catalogue'},page,subjects:[d.id],followUp:{intent:'render-view',name:d.id,selector:view.id}});
 }
 export async function rendererAnswer(e,c,route){
  const selector=route.selector||'catalogue';

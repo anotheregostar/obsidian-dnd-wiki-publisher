@@ -1,6 +1,15 @@
+import {improvedRoute,shortName} from './reply-layouts.mjs';
+import {identityRoute,answerIdentity} from './identity-routes.mjs';
+import {casualNormalize,compactPlan} from './casual-language.mjs';
+import {extractEvidence,plan as factPlan,rejectUnrelatedAction} from './fact-extraction.mjs';
+import {descriptivePlan,retrieveDescription} from './descriptive-retrieval.mjs';
+import {interpretQuestion,executePlan,safePlan,relevantEvidence,recoverNamedField} from './interpreter.mjs';
+import {executeHistorical} from './history-routes.mjs';
+import {executeExtended} from './intent-extensions.mjs';
 import {parseRendererQuestion,rendererAnswer,routeKindsForRenderer,safeSelector} from './renderer-catalogue.mjs';
 import {executePlayerQuestion,PLAYER_ROUTE_KINDS} from './player-questions.mjs';
 import {buildAliases,fuzzyVariants,fuzzyCandidates,safeFuzzy} from './name-resolution.mjs';
+import {executeReviewRoute} from './feedback-routes.mjs';
 import {parseNaturalQuestion,sessionDate} from './natural-language.mjs';
 // Pure, provider-independent and read-only. Answers reference the released wiki only.
 const KIND_LABEL={npc:'NPC',player:'Player character',quest:'Quest',event:'Event',location:'Location',item:'Item',faction:'Faction',chapter:'Chapter',sessionsummary:'Session summary',longsummary:'Long summary',playersummary:'Player journal',campaignhub:'Campaign dashboard',partydashboard:'Party dashboard'};
@@ -9,6 +18,7 @@ export const normalize=s=>String(s??'').normalize('NFKD').replace(/\p{Diacritic}
 const MORPH={paid:'pay',payment:'pay',payments:'pay',paying:'pay',pays:'pay',met:'meet',meeting:'meet',meets:'meet',encountered:'encounter',encounters:'encounter',discovered:'discover',discoveries:'discover',discovery:'discover',investigated:'investigate',investigation:'investigate',secrets:'secret',clues:'clue',holders:'holder'};
 export const words=s=>normalize(s).split(' ').filter(x=>x.length>1&&!STOP.has(x)).map(x=>Object.hasOwn(MORPH,x)?MORPH[x]:x);
 const unique=x=>[...new Set(x)];
+const setOf=x=>new Set(x);
 // Generic item categories use recorded type and title terms. Compound sword
 // names resolve as category candidates, never as a guessed exact item.
 const itemCategory=q=>({shields:'shield',swords:'sword',rings:'ring',wands:'wand',staves:'staff',books:'book',daggers:'dagger',weapons:'weapon',boot:'boots'}[q]||q);
@@ -128,6 +138,15 @@ export class CompanionEngine {
       if(strict&&exact.length===1)return {d:exact[0].d,match:'canonical',input:q};
       return {d:candidates[0].d,match:candidates[0].match,input:q};
     }
+    if(strict&&q.split(' ').length>=2&&kinds?.length===1){
+      const equivalent=w=>({longsword:'sword',shortsword:'sword',greatsword:'sword',helmet:'helm',tentacled:'tentacle',merchant:'mercantile'}[w]||w);
+      const qt=unique(words(q).map(equivalent)).filter(t=>t!=='s');
+      if(qt.length>=2){
+        const partial=[...this.docs.values()].filter(d=>(!campaign||d.campaign===campaign)&&kinds.includes(d.kind)&&qt.every(t=>[...this.titleTerms.get(d.id)].map(equivalent).includes(t)));
+        if(partial.length===1)return {d:partial[0],match:'partial',input:q};
+        if(partial.length>1)return this.clarification(partial.map(d=>({d,reason:d.summary||''})),query);
+      }
+    }
     const fuzzy=fuzzyCandidates(q,this.docs.values(),this.fuzzyNames,campaign,kinds);
     if(fuzzy.length){
       const best=fuzzy[0];
@@ -206,8 +225,7 @@ export class CompanionEngine {
     let docs=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='sessionsummary'&&d.date);
     if(date){const iso=dateOption(date);if(!iso)return result('Use a real session date (YYYY-MM-DD).',[],'invalid');docs=docs.filter(d=>d.date===iso);}
     const d=latest(docs);if(!d)return result('No published session summary matches that date.',[],'not-found');
-    const secs=d.sections.filter(s=>/prose summary|session highlights/i.test(s.heading));const selected=secs.length?secs:[d.sections[0]];
-    return result(d.title+'\n'+shorten(selected.slice(0,2).map(present).join('\n\n'),1350),selected.slice(0,2).map(s=>ref(d,s)));
+    return mapResult(this.fullDocument(d),doc=>{const secs=doc.sections.filter(s=>/prose summary|session highlights/i.test(s.heading));const selected=(secs.length?secs:[doc.sections[0]]).filter(Boolean).slice(0,2);const prose=doc.title+'\n'+selected.map(present).join('\n\n');return result(doc.title+'\n'+shorten(selected.map(present).join('\n\n'),1350),selected.map(s=>ref(doc,s)),'lookup',{presentationProse:prose,subjects:[d.id],followUp:{intent:'session',facet:'recap',date:d.date}});});
   }
   relationships(source,target,campaign){
     const a=this.choose(source,campaign,['npc','player','faction']);if(a.error)return a.error;
@@ -272,7 +290,8 @@ export class CompanionEngine {
     return [...candidates.values()].sort((a,b)=>b.score-a.score||a.d.title.localeCompare(b.d.title)).slice(0,6);
   }
   async clarifySubject(clue,campaign,route,slot='name',preferred=[]){
-    const choices=await this.subjectPossibilities(clue,campaign,this.routeKinds(route,slot),preferred);
+    let choices=await this.subjectPossibilities(clue,campaign,this.routeKinds(route,slot),preferred);
+    if(route.intent==='describe'&&/\b(?:manor|tavern|alley|tower|inn|village|theatre|temple|castle)\b/.test(normalize(clue))){const typed=choices.filter(x=>['location','event'].includes(x.d.kind));if(typed.length>=2)choices=typed;}
     if(!choices.length)return null;
     const answer=this.clarification(choices,clue,choices.length===1).error;
     return {...answer,pending:{slot,route:this.contextRoute(route),choices:answer.choices}};
@@ -296,12 +315,13 @@ export class CompanionEngine {
   }
   fieldForDocument(d,field){
     const get=doc=>{
-      let labels=[field];
+      let labels=[normalize(field)];
       if(field==='location'&&doc.kind==='location')return this.whereAnswer(doc.id,doc.campaign);
       if(field==='location'&&doc.kind==='item')return this.itemHolder(doc.id,doc.campaign,true);
       if(field==='discovered in')labels=['discovered in','found in'];
       if(field==='within')labels=['contained in','within','parent location'];
       if(field==='attunement status')labels=['attunement status','attunement'];
+      if(field==='first seen')labels=['first seen','first appearance'];
       const match=Object.entries(doc.fields||{}).find(([key])=>labels.includes(normalize(key)));
       if(!match||isUnknown(match[1]))return result(doc.title+' — '+field+': not documented in the published note.',[ref(doc)],'not-found');
       const display=shorten(fieldDisplay(doc,match[0],match[1]),900);
@@ -361,7 +381,7 @@ export class CompanionEngine {
         if(!value||isUnknown(value))return result('No explicit '+(facet==='party'?'party list':'session location')+' was found in the published session dashboard.',[ref(doc,overview)],'not-found');
         return result(doc.title+'\n'+(facet==='party'?'Party listed in the session dashboard: ':'Location listed in the session dashboard: ')+shorten(value,950),[ref(doc,overview)]);
       }
-      const selector={loot:/Items and Loot/i,'key-events':/Key Events/i,highlights:/Session Highlights/i,timeline:/Chronological Session Timeline/i,quests:/Quest Updates/i,clues:/Clues, Mysteries|Unresolved Threads|Information, Lore, Secrets, Hints/i,'loose-ends':/Clues, Mysteries|Unresolved Threads/i,events:/Key Events|Session Highlights/i,npcs:/NPCs and Other Entities|NPC Interaction Summary/i,locations:/Related Notes \/ Locations/i,factions:/Faction Changes/i,decisions:/Decisions & Consequences/i}[facet];
+      const selector={loot:/Items and Loot/i,'key-events':/Key Events/i,highlights:/Session Highlights/i,timeline:/Chronological Session Timeline/i,quests:/Quest Updates/i,clues:/Clues, Mysteries|Unresolved Threads|Information, Lore, Secrets, Hints/i,'loose-ends':/Clues, Mysteries|Unresolved Threads/i,'unresolved-threads':/Unresolved Threads/i,events:/Key Events|Session Highlights/i,npcs:/NPCs and Other Entities|NPC Interaction Summary/i,locations:/Related Notes \/ Locations/i,factions:/Faction Changes/i,decisions:/Decisions & Consequences/i}[facet];
       const rendered=(doc.renderers||[]).filter(r=>selector?.test(r.heading));
       if(rendered.length){
         // Key Events and Session Highlights are separate native renderers.
@@ -383,7 +403,8 @@ export class CompanionEngine {
     if(!campaign)return result('Choose a campaign for this list.',[],'ambiguous');
     const docs=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind===kind&&(!status||normalize(d.status)===normalize(status)));
     if(!docs.length)return result('No matching published records were found.',[],'not-found');
-    const shown=docs.slice(0,10);
+    const shown=docs.slice(0,kind==='faction'?30:10);
+    if(kind==='faction')return result(campaign+' - '+docs.length+' recorded factions.\n'+shown.map(d=>'• '+d.title).join('\n')+(docs.length>shown.length?'\n'+(docs.length-shown.length)+' more records in the wiki.':''),shown.map(d=>ref(d)),'lookup',{layout:{title:campaign+' · Factions ('+docs.length+')',noPrimary:true,body:shown.map(d=>d.title).join('\n')+(docs.length>shown.length?'\nMore in the wiki.':''),kind:'faction'}});
     return result(campaign+' — '+(kind==='player'?'published player character roster':(status||'recorded')+' '+(kind==='faction'?'factions':kind))+'\n'+shown.map(d=>'• '+d.title+(d.fields.Party?' ('+d.fields.Party+')':'')).join('\n')+(docs.length>shown.length?'\n'+(docs.length-shown.length)+' more records in the wiki.':''),shown.map(d=>ref(d)));
   }
   countAnswer(campaign,kind,status){
@@ -419,7 +440,8 @@ export class CompanionEngine {
         holder=a.d.title;holderDoc=a.d;
       }
     }
-    const names=holder?[holder]:[...parties,...pcs.map(d=>d.title),'The Party'];
+    const aliases=d=>[d.title,...(d.aliases||[]),...(this.curatedAliases.get(d.id)||[])].map(normalize).filter(n=>n.length>=3&&[...this.docs.values()].filter(x=>x.campaign===campaign&&['player','npc','faction'].includes(x.kind)&&([x.title,...(x.aliases||[]),...(this.curatedAliases.get(x.id)||[])].map(normalize).includes(n))).length===1);
+    const names=holder?[holder,...(holderDoc?aliases(holderDoc):[])]:[...parties,...pcs.flatMap(aliases),'The Party'];
     const entries=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='item'&&(!filter||itemTypeMatches(d,filter))).filter(d=>{
       const stored=d.fields['Stored holder']??'';
       if((!holder&&/\bin party(?: s)? possession\b/.test(normalize(d.status)))||names.some(n=>hasPhrase(normalize(stored),normalize(n))))return true;
@@ -429,12 +451,22 @@ export class CompanionEngine {
     });
     if(!entries.length)return result('No matching stored item-note holder is documented for '+(holder||'the party')+'. That does not establish an empty inventory.',[],'not-found');
     const shown=entries.slice(0,10);
-    return result('Recorded item notes for '+(holder||campaign+' party')+' (stored holder/status; not a verified live inventory):\n'+shown.map(d=>'• '+d.title+' — '+(d.fields['Stored holder']||'holder not recorded')+(d.status?' ('+d.status+')':'')).join('\n')+(entries.length>shown.length?'\n'+(entries.length-shown.length)+' additional matching item notes.':''),shown.slice(0,10).map(d=>ref(d)));
+    const ownerRows=shown.map(d=>{const stored=String(d.fields['Stored holder']||'');const known=pcs.filter(pc=>aliases(pc).some(n=>hasPhrase(normalize(stored),n)));const shared=known.length>1||parties.some(n=>hasPhrase(normalize(stored),normalize(n)))||hasPhrase(normalize(stored),'the party');return {d,stored,shared};});
+    const body=holderDoc?[['Held individually',ownerRows.filter(r=>!r.shared)],['Shared party possession',ownerRows.filter(r=>r.shared)]].filter(([,rs])=>rs.length).map(([label,rs])=>'**'+label+'**\n'+rs.map(({d,stored,shared})=>'• '+d.title+' — '+(d.fields['Item type']||'Item')+(shared?' · '+stored:'')+(d.status?' · '+d.status:'')).join('\n')).join('\n\n'):ownerRows.map(({d,stored})=>'• '+d.title+' — '+(stored||'holder not recorded')+(d.status?' · '+d.status:'')).join('\n');
+    const layout={title:(holderDoc?shortName(holderDoc):holder||campaign+' party')+' · Recorded inventory',body:body+(entries.length>shown.length?'\n'+(entries.length-shown.length)+' more recorded items; see wiki.':'')+'\n\nBased on published item notes; not a verified live inventory.',kind:'item',ref:holderDoc?ref(holderDoc):null};
+    return result('Recorded item notes for '+(holder||campaign+' party')+' (stored holder/status; not a verified live inventory):\n'+shown.map(d=>'• '+d.title+' — '+(d.fields['Stored holder']||'holder not recorded')+(d.status?' ('+d.status+')':'')).join('\n')+(entries.length>shown.length?'\n'+(entries.length-shown.length)+' additional matching item notes.':''),shown.slice(0,10).map(d=>ref(d)),'lookup',{layout});
   }
   memberAnswer(name,campaign){
     const players=[...this.docs.values()].filter(d=>d.kind==='player'&&(!campaign||d.campaign===campaign)&&partyKey(d.fields.Party)===partyKey(name));
     if(players.length)return result('Published player-character profiles listing '+players[0].fields.Party+' as party (not session attendance):\n'+players.map(d=>'• '+d.title).join('\n'),players.map(d=>ref(d)));
-    return this.fieldAnswer(name,'known members',campaign,['faction']);
+    const a=this.naturalChoose(name,campaign,['faction']);if(a.error)return a.error;
+    return mapResult(this.fieldForDocument(a.d,'known members'),r=>{
+      if(r.kind!=='lookup')return r;
+      const raw=String(a.d.displayFields?.['Known members']||a.d.fields?.['Known members']||'');
+      const members=raw.split(/\n+|;\s*/).map(s=>s.replace(/^•\s*/, '').trim()).filter(Boolean);
+      if(members.length===1&&!raw.includes('\n'))return r;
+      r.layout={title:a.d.title+' · Known members',body:(a.d.status?a.d.status+'\n\n':'')+members.join('\n')+'\n\nNames as recorded; not necessarily distinct identities or a complete roster.',kind:'faction'};return r;
+    });
   }
   journalAnswer(name,campaign,date,facet){
     const a=this.naturalChoose(name,campaign,['player']);if(a.error)return a.error;
@@ -468,19 +500,27 @@ export class CompanionEngine {
     const get=d=>{
       const dated=d.sections.filter(s=>s.date&&/timeline/i.test(s.heading)).sort((x,y)=>x.date.localeCompare(y.date));
       const s=first?dated[0]:dated.at(-1);
-      if(!s)return result('No dated timeline entry is documented for '+d.title+'.',[ref(d)],'not-found');
+      if(!s){
+        const v=d.views?.find(v=>/^Timeline Summary$/i.test(v.heading));const dated=[];let day=null;
+        for(const r of v?.records||[]){const raw=r.fields?.find(f=>f.label==='Session')?.value||r.fields?.find(f=>f.label==='Text')?.value;const parsed=raw&&sessionDate(raw);if(parsed?.date)day=parsed.date;
+          const summary=r.fields?.find(f=>f.label==='Summary')?.value;if(day&&summary)dated.push({day,title:r.title,summary,links:r.links||[]});}
+        dated.sort((a,b)=>a.day.localeCompare(b.day));const selected=first?dated[0]:dated.at(-1);
+        if(!selected)return result('No dated timeline entry is documented for '+d.title+'.',[ref(d)],'not-found');
+        const onDay=dated.filter(r=>r.day===selected.day),body=onDay.map(r=>'**'+r.title+'**\n'+r.summary).join('\n\n')+'\n\nRecorded timeline activity; not proof of a direct conversation.';
+        return result((first?'Earliest':'Most recent')+' dated timeline entry for '+d.title+': '+selected.day+'\n\n'+body,[ref(d,v)],'lookup',{layout:{title:shortName(d)+' · '+selected.day,body,kind:d.kind,links:onDay.flatMap(r=>r.links)},presentationProse:body});
+      }
       return result((first?'Earliest':'Most recent')+' dated timeline entry for '+d.title+': '+s.date+'\n\n'+sentence(present(s)),[ref(d,s)]);
     };
     // First occurrence intentionally loads all dated headings. Latest can use
     // the compact verified catalog entry, not a mention in an unrelated note.
-    return first?mapResult(this.fullDocument(a.d),get):get(a.d);
+    return mapResult(this.fullDocument(a.d),get);
   }
   imageAnswer(name,campaign){
     const a=this.naturalChoose(name,campaign,['npc','player','location','item','event','quest','faction','chapter']);if(a.error)return a.error;
     return mapResult(this.fullDocument(a.d),d=>{
       const images=(d.images||[]).filter(x=>/^assets\/[a-f0-9]{64}\.(?:png|webp)$/.test(x.asset));
       if(!images.length)return result('No published artwork was found for '+d.title+'.',[ref(d)],'not-found');
-      return result(d.title+' — '+images.length+' published image'+(images.length===1?'':'s')+(images.length>8?'; showing the first 8.':'.'),[ref(d)],'lookup',{images:images.slice(0,8).map(x=>({...x,ref:ref(d)}))});
+      return result(d.title+' — '+images.length+' published image'+(images.length===1?'':'s')+'.',[ref(d)],'lookup',{images:images.map(x=>({...x,ref:ref(d)}))});
     });
   }
   whereAnswer(name,campaign){
@@ -516,7 +556,27 @@ export class CompanionEngine {
   relationshipNatural(name,target,campaign,filter){
     const a=this.naturalChoose(name,campaign,['npc','player','faction']);if(a.error)return a.error;
     const b=target?this.naturalChoose(target,a.d.campaign,['npc','player','faction']):null;if(b?.error)return b.error;
-    if(!filter)return this.relationships(a.d.id,b?.d.id,a.d.campaign);
+    if(!filter&&b)return this.relationships(a.d.id,b.d.id,a.d.campaign);
+    if(!filter)return mapResult(this.fullDocument(a.d),d=>{
+      const title=shortName(d),c=d.campaign,views=d.views||[],profile=views.find(v=>v.heading==='Character profile relationships'),incoming=views.find(v=>v.heading==='Relationships toward this character');
+      const groups=[],refs=[ref(d)],links=[];
+      const add=(label,rows)=>{if(rows.length)groups.push('**'+label+'**\n'+rows.join('\n'));};
+      const values=(r,label)=>r.fields.filter(f=>f.label===label).map(f=>f.value);
+      if(profile?.records?.length){const rows=profile.records.flatMap(r=>values(r,'Recorded entry')).map(v=>String(v).trim()).filter(Boolean);add('Party — character profile',rows);refs.push(ref(d,profile));links.push(...profile.records.flatMap(r=>r.links||[]));}
+      let edges=this.index.relationships.filter(x=>x.campaign===c&&(x.from===d.id||x.to===d.id)&&this.docs.get(x.from)?.campaign===c&&this.docs.get(x.to)?.campaign===c);
+      for(const [label,predicate] of [['Outgoing — from '+title,x=>x.from===d.id],['Incoming — toward '+title,x=>x.to===d.id]]){
+        const rows=edges.filter(x=>predicate(x)&&x.type!=='member').sort((a,b)=>String(a.status||a.type).localeCompare(String(b.status||b.type))||String(b.date||'').localeCompare(String(a.date||''))).map(x=>{
+          const rel=incoming?.records?.find(r=>r.title===this.docs.get(x.from).title+' → '+d.title);
+          const recent=rel?.fields?.filter(f=>/^\d{4}-\d{2}-\d{2}$/.test(f.label)).sort((a,b)=>b.label.localeCompare(a.label))[0];
+          return '• '+shortName(this.docs.get(x.from))+' → '+shortName(this.docs.get(x.to))+' · '+(x.status||x.type)+(recent?'\n  '+recent.label+': '+recent.value:x.description?'\n  '+x.description+(x.date?' ('+x.date+')':''):'');
+        });add(label,rows);
+      }
+      const memberships=edges.filter(x=>x.type==='member').map(x=>'• '+shortName(this.docs.get(x.from))+' → '+shortName(this.docs.get(x.to)));add('Recorded memberships',memberships);
+      if(!groups.length)return this.relationships(d.id,null,c);
+      if(incoming)refs.push(ref(d,incoming));for(const x of edges){const source=this.docs.get(x.source);if(source?.campaign===c)refs.push(ref(source));}
+      const body=groups.join('\n\n')+'\n\nDirectional status is not proof of a reciprocal relationship.';
+      return result(title+' · Relationships\n'+body,[...new Map(refs.map(r=>[r.id+'|'+r.anchor,r])).values()],'lookup',{layout:{title:title+' · Relationships',body,kind:d.kind,links},presentationProse:body});
+    });
     const rows=this.index.relationships.filter(e=>e.from===a.d.id&&e.type===filter);
     if(!rows.length)return result('No recorded outgoing '+filter+' relationship is documented for '+a.d.title+'. That is not a finding about every relationship.',[ref(a.d)],'not-found');
     const shown=rows.slice(0,8);
@@ -532,21 +592,29 @@ export class CompanionEngine {
     const scopeSuffix=/\b(?:in|from|for) (waterdeep|candlekeep)$/.exec(normalized);
     if(other||scopeSuffix&&campaign&&scopeSuffix[1]!==normalize(campaign))return {error:result('That campaign is not selected in this channel. Choose a permitted campaign explicitly.',[],'invalid')};
     const q=scopeSuffix&&campaign?query.replace(/\s+(?:in|from|for) (?:Waterdeep|Candlekeep)[?.!]?\s*$/i,''):query;
-    const parsed=parseNaturalQuestion(q,normalize),renderer=parseRendererQuestion(q);
+    const cq=casualNormalize(q);
+    const narrow=improvedRoute(cq);if(narrow)return {route:narrow,query:q};
+    const parsed=parseNaturalQuestion(cq,normalize),renderer=parseRendererQuestion(cq);
     // Preserve the established typed question families. An explicit renderer
     // request or a show/list phrase otherwise swallowed by generic description
     // uses the shared catalogue, not a special command per note type.
-    return {route:renderer&&(!parsed||parsed.intent==='describe'||/\b(?:renderer|view|dashboard|hub)\b/i.test(q))&&parsed?.intent!=='unavailable'?renderer:parsed,query:q};
+    const legacy=renderer&&(!parsed||parsed.intent==='describe'||/\b(?:renderer|view|dashboard|hub)\b/i.test(q))&&parsed?.intent!=='unavailable'?renderer:parsed;
+    const interpreted=interpretQuestion(this,cq,campaign,legacy);
+    const protectedPlan=interpreted?.intent==='query-plan'&&interpreted.operations?.some(o=>['reverse-fields','membership-filter','level-compare','attendance-list','held-items'].includes(o.intent));
+    const identity=identityRoute(this,q,campaign,normalize);
+    return {route:legacy?.intent==='unavailable'?legacy:interpreted?.intent==='unavailable'?interpreted:identity|| (protectedPlan?interpreted:compactPlan(this,campaign,q,legacy)||interpreted||legacy),query:q};
   }
   // Keep resolved entity ids separate from raw player text. This metadata is
   // internal to the answer, never sent to the model or exposed as a citation.
   routeKinds(route,slot){
+    if(route.intent==='query-plan')return route.kinds?.length?route.kinds:null;
     if(route.intent==='render-view')return routeKindsForRenderer(route);
     if(Object.hasOwn(PLAYER_ROUTE_KINDS,route.intent))return PLAYER_ROUTE_KINDS[route.intent];
     if(slot==='target')return ['npc','player','faction'];
     if(route.intent==='holder')return ['item'];
     if(route.intent==='images')return ['npc','player','location','item','event','quest','faction','chapter'];
-    if(route.intent==='location-people')return ['location'];
+    if(['location-people','location-roster','occupation-place','venue-parent'].includes(route.intent))return ['location'];
+    if(['recorded-name','identity-aliases'].includes(route.intent))return ['npc','player'];
     if(route.intent==='where')return route.kinds||['location','item','npc','player','event'];
     if(route.intent==='describe')return route.kinds||['npc','player','faction','quest','item','location','event','chapter'];
     if(route.intent==='journal')return ['player'];
@@ -557,6 +625,7 @@ export class CompanionEngine {
   }
   contextRoute(route){
     // Store only operation metadata and stable public ids; no player question text.
+    if(route.intent==='query-plan'){const c=this.docs.get(route.name)?.campaign||this.docs.get(route.operations?.find(o=>o.name)?.name)?.campaign||this.index.campaigns[0];return safePlan(this,route,c)||{intent:'unavailable'};}
     const safe={intent:route.intent};
     if(route.intent==='render-view'&&safeSelector(route.selector))safe.selector=safeSelector(route.selector);
     for(const key of ['field','section','facet','kind','status','filter','first','descending','explicit']){
@@ -568,6 +637,10 @@ export class CompanionEngine {
     return safe;
   }
   resolveNatural(route,campaign,q=''){
+    if(route.intent==='query-plan')return executePlan(this,route,campaign);
+    if(['history-lookup','recorded-faction-control','recorded-faction-rival','recorded-teacher','recorded-location-rule','latest-chapter','recorded-item-ability','recorded-family','resurrection-target','location-feature','recorded-faction-loyalty'].includes(route.intent))return executeHistorical(this,route,campaign);
+    if(['reverse-profile','party-name','generic-location'].includes(route.intent))return executeExtended(this,route,campaign);
+    if(['recorded-name','location-roster','occupation-place','venue-parent'].includes(route.intent))return executeReviewRoute(this,route,campaign);
     if(route.intent==='render-view')return rendererAnswer(this,campaign,route);
     const bound={...route},subjects=[],notes=[];
     if(route.intent==='search'){
@@ -577,7 +650,7 @@ export class CompanionEngine {
       if(!a.error&&['alias','fuzzy'].includes(a.match))bound.name=a.d.title;
       return this.executeNatural(bound,campaign,q);
     }
-    const slots=['name','target'].filter(k=>typeof bound[k]==='string'&&bound[k]&&['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','images','location-people','last-contact','visit','profile-view','graph','map'].includes(route.intent));
+    const slots=['name','target'].filter(k=>typeof bound[k]==='string'&&bound[k]&&['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','images','location-people','last-contact','visit','profile-view','graph','map','former-name','profile-role','item-charges','item-profile-holder','attendance','identity-aliases'].includes(route.intent));
     const finish=answer=>mapResult(answer,r=>{
       if(['lookup','not-found'].includes(r.kind)){
         const ids=subjects.length?unique(subjects):['session','first-session'].includes(route.intent)?unique((r.refs||[]).map(x=>x.id).filter(id=>this.docs.get(id)?.kind==='sessionsummary')):[];
@@ -620,6 +693,13 @@ export class CompanionEngine {
           }
           return this.evidence(q||bound.name,campaign);
         }
+        if(a.error.kind==='not-found'&&slot==='name'&&route.intent==='holder'){
+          const cats=normalize(bound.name).split(' ').filter(x=>['book','shield','sword','ring','wand','staff','rod','boots','dagger'].includes(x));
+          if(cats.length===1){
+            const options=[...this.docs.values()].filter(d=>d.campaign===campaign&&d.kind==='item'&&(itemTypeMatches(d,cats[0])||hasPhrase(normalize(d.fields?.['Item type']),cats[0])));
+            if(options.length){const answer=this.clarification(options.map(d=>({d,reason:d.summary||''})),bound.name,options.length===1).error;return {...answer,pending:{slot:'name',route:this.contextRoute(bound),choices:answer.choices}};}
+          }
+        }
         if(a.error.kind==='not-found'&&slot==='name'&&route.intent!=='describe'&&!route.target){
           return this.clarifySubject(bound[slot],campaign,bound,slot).then(r=>r||{...a.error,text:a.error.text+' Which '+(this.routeKinds(route,slot)?.join(' or ')||'note')+' did you mean? Reply with its name or another clue.',pending:{slot:'name',route:this.contextRoute(bound),choices:[]}});
         }
@@ -631,12 +711,59 @@ export class CompanionEngine {
     }
     return finish(this.executeNatural(bound,campaign,q));
   }
+  askEvidence(query,campaign){
+    const generic=new Set('party player players thing things stuff something anything did went going bought buying buy got get received receive found find seen see actually really want happened happen tell know about record recorded previous session time last latest why which what who where when help can could would should'.split(' '));
+    const tokens=unique(words(query)).filter(t=>!generic.has(t));
+    return mapResult(this.evidence(query,campaign),answer=>{
+      if(answer.kind!=='evidence')return answer;
+      if(!tokens.length)return result('I couldn’t identify a specific subject in the published campaign records. Name a person, item, place, quest or event.',[],'not-found');
+      const relevant=(answer.evidence||[]).filter(h=>{
+        const subject=setOf(words(h.title+' '+h.heading+' '+h.text));
+        return tokens.every(t=>subject.has(t));
+      });
+      if(!relevant.length){const fallback=relevantEvidence(this,query,answer,campaign);if(fallback)return fallback;}
+      if(!relevant.length)return result('I couldn’t locate a relevant answer in the published campaign records. Please include another name or detail.',[],'not-found');
+      return formatEvidence(relevant.map(h=>({d:this.docs.get(h.ref.id),s:{text:h.text,heading:h.heading,anchor:h.ref.anchor,date:h.date}})).filter(x=>x.d),query);
+    });
+  }
   naturalAnswer(query,campaign){
     const parsed=this.naturalRoute(query,campaign);if(parsed.error)return parsed.error;
-    if(!parsed.route)return this.evidence(parsed.query,campaign);
-    return this.resolveNatural(parsed.route,campaign,parsed.query);
+    const r=parsed.route, p=descriptivePlan(parsed.query), fp=factPlan(parsed.query);
+    const canExtract=typeof this.clueDocuments==='function';
+    // A bounded additional lookup may be unable to finish. Retain an
+    // honest evidence-only result rather than losing it on the search cap.
+    const refine=async(answer)=>{
+      if(!canExtract||answer?.choices?.length||answer?.pending?.choices?.length||!['not-found','evidence','ambiguous','suggestion'].includes(answer?.kind))return answer;
+      try{return await extractEvidence(this,campaign,parsed.query,answer)||rejectUnrelatedAction(parsed.query,answer);}
+      catch(e){if(String(e?.message)==='Bounded Companion lookup')return answer;throw e;}
+    };
+    if(canExtract&&fp&&r&&r.intent!=='unavailable'&&(
+      fp.op==='actor'&&r.intent==='query-plan'&&r.operations?.some(o=>o.intent==='reverse-fields')||
+      fp.op.startsWith('quest-')&&(r.intent==='holder'||r.intent==='status'&&r.kinds&&!r.kinds.includes('quest')||r.intent==='query-plan'&&r.operations?.every(o=>o.kinds&&!o.kinds.includes('quest')))||
+      fp.op==='relation'&&r.intent==='describe'||
+      fp.op==='date'&&fp.v&&r.intent==='history-lookup')){
+      return extractEvidence(this,campaign,parsed.query).then(found=>found||result('I couldn’t confirm the requested action or detail in the published records. Please provide another clue.',[],'not-found'));
+    }
+    if(!r){
+      const recovered=recoverNamedField(this,parsed.query,campaign);
+      if(recovered)return this.resolveNatural(recovered,campaign,parsed.query);
+      if(canExtract&&fp&&[...this.docs.values()].some(d=>d.factPreview?.length))return extractEvidence(this,campaign,parsed.query).then(found=>found||mapResult(p?retrieveDescription(this,parsed.query,campaign,p).then(x=>x||this.askEvidence(parsed.query,campaign)):this.askEvidence(parsed.query,campaign),a=>rejectUnrelatedAction(parsed.query,a)));
+      if(!p){const answer=this.askEvidence(parsed.query,campaign);return canExtract?mapResult(answer,refine):answer;}
+      if(!canExtract&&/\b(?:pay|paid|payment)\b/i.test(parsed.query))return this.askEvidence(parsed.query,campaign);
+      return retrieveDescription(this,parsed.query,campaign,p).then(found=>found?refine(found):mapResult(this.askEvidence(parsed.query,campaign),refine));
+    }
+    return mapResult(this.resolveNatural(r,campaign,parsed.query),answer=>{
+      if(['unavailable','search','query-plan','render-view','session','journal'].includes(r.intent)||!['not-found','evidence','ambiguous','suggestion'].includes(answer.kind)||answer.choices?.length||answer.pending?.choices?.length||answer.kind==='not-found'&&answer.refs?.length)return answer;
+      const recovered=recoverNamedField(this,parsed.query,campaign);
+      if(recovered)return mapResult(this.resolveNatural(recovered,campaign,parsed.query),a=>a.kind==='lookup'?a:answer);
+      if(!p)return canExtract?refine(answer):answer;
+      if(!canExtract&&/\b(?:pay|paid|payment)\b/i.test(parsed.query))return answer;
+      return refine(answer).then(x=>x!==answer?x:retrieveDescription(this,parsed.query,campaign,p).then(found=>found||answer));
+    });
   }
   executeNatural(route,campaign,q){
+    if(route.intent==='identity-aliases')return answerIdentity(this,route,campaign,{result,ref,normalize});
+    if(['former-name','profile-role','item-charges','item-profile-holder','attendance','reverse-profile','party-name','generic-location'].includes(route.intent))return executeExtended(this,route,campaign);
     const player=executePlayerQuestion(this,route,campaign);if(player!==null)return player;
     switch(route.intent){
       case 'count':return this.countAnswer(campaign,route.kind,route.status);

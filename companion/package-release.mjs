@@ -49,7 +49,23 @@ for(const campaign of index.campaigns){
       const relevant=d.sections.filter(s=>/prose summary|session highlights/i.test(s.heading)).slice(0,2);
       for(const s of relevant.length?relevant:[d.sections[0]])retain.add(s);
     }
-    miniDocs.push({...d,fields:typed?d.fields:{},summary:typed?d.summary:'',sections:d.sections.filter(s=>retain.has(s)),images:[],renderers:[],views:[]});
+    // Optional retrieval preview, derived ONLY from verified player-facing
+    // records. It is a candidate hint, never itself an answer/citation.
+    // Restrict to known record kinds, exact headings and exact display labels.
+    const factPreview=[];
+    if(['event','quest','faction','location','item'].includes(d.kind)){
+      if(d.summary)factPreview.push(String(d.summary).slice(0,400));
+      for(const v of d.views||[]){
+        if(!/^(?:Event Summary|NPC\s*\/\s*PC Involvement|Summary|Objectives & Progress \/ Objective checklist|Quest Rewards \/ (?:Received|Promised)|Current Overview|Faction Relationships|Overview \/ Item Abilities)$/i.test(v.heading))continue;
+        for(const r of v.records||[]){
+          const parts=(r.fields||[]).filter(f=>/^(?:Text|NPC \/ PC|Role \/ Action (?:in this Event|for this Quest|for this Faction)|Recorded entry|Related Entity|Status|Relationship Description|Objective|Completion)$/i.test(f.label)).map(f=>String(f.value).slice(0,260));
+          if(parts.length)factPreview.push(parts.join(' · ').slice(0,330));
+          if(factPreview.length>=16)break;
+        }
+        if(factPreview.length>=16)break;
+      }
+    }
+    miniDocs.push({...d,fields:typed?d.fields:{},summary:typed?d.summary:'',sections:d.sections.filter(s=>retain.has(s)),images:[],renderers:[],views:[],...(factPreview.length?{factPreview}:{})});
   }
   const buckets=Array.from({length:32},()=>Object.create(null));
   for(const [word,postings] of Object.entries(shard.postings))buckets[bucketFor(word)][word]=postings;

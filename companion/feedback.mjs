@@ -12,7 +12,7 @@ const CAMPAIGNS=new Set(['Waterdeep','Candlekeep']);
 const COMMANDS=new Set(['ask','who','quest','recap','relationships','search','view']);
 const KINDS=new Set(['lookup','not-found','ambiguous','suggestion','invalid','evidence','search-results','ai-assisted']);
 export const REASONS=Object.freeze({
- incorrect:'Incorrect answer',incomplete:'Incomplete answer','wrong-entity':'Wrong entity',formatting:'Hard to read',other:'Other'
+ incorrect:'Incorrect answer',incomplete:'Incomplete answer','wrong-entity':'Wrong entity',formatting:'Hard to read','could-not-answer':'Could not answer question',other:'Other'
 });
 const campaignCode=c=>c==='Waterdeep'?'w':'c';
 const prefix=(campaign,nonce)=>'obfeed:'+campaignCode(campaign)+':'+nonce+':';
@@ -80,6 +80,7 @@ export function createFeedbackStore({clock=()=>Date.now()}={}){
    const db=env.FEEDBACK_DB,t=clock();
    await db.prepare('DELETE FROM companion_feedback_pending WHERE expires_ms<=?1').bind(t).run();
    await db.prepare('DELETE FROM companion_feedback_review WHERE rated_ms<=?1').bind(t-feedbackRetention(env)*86400000).run();
+   try{await db.prepare('DELETE FROM companion_feedback_question_link WHERE rated_ms<=?1').bind(t-feedbackRetention(env)*86400000).run();}catch{}
    lastCleanup=t;return true;
   }catch{return false;}
  }
@@ -133,6 +134,13 @@ export function createFeedbackStore({clock=()=>Date.now()}={}){
     const vote=await db.prepare(`SELECT rating,reason FROM companion_feedback_review
       WHERE nonce=?1 AND EXISTS (SELECT 1 FROM companion_feedback_pending WHERE nonce=?1 AND scope=?2 AND campaign=?3 AND revision=?4 AND expires_ms>?5)`).bind(nonce,scope,campaign,revision,t).first();
     if(!vote)return {status:action==='reason'?'not-rated':'unavailable'};
+    // Link a rating to the exact originating diagnostic event, not by matching
+    // question text. No player IDs, scope hash, or tokens are retained here.
+    // If the optional migration has not been installed, rating still succeeds.
+    try{await db.prepare(`INSERT OR IGNORE INTO companion_feedback_question_link (nonce,event_id,rated_ms)
+      SELECT p.nonce,p.delivery_key,r.rated_ms FROM companion_feedback_pending p JOIN companion_feedback_review r ON r.nonce=p.nonce
+      WHERE p.nonce=?1 AND p.scope=?2 AND p.campaign=?3 AND p.revision=?4 AND p.expires_ms>?5`).bind(nonce,scope,campaign,revision,t).run();}catch{}
+
     if(action==='reason')return vote.rating==='flag'?{status:vote.reason===reason?'reason-saved':'already-reason',reason:vote.reason}:{status:'already-helpful'};
     if(vote.rating!==action)return {status:'already-'+vote.rating};
     return {status:vote.rating,reason:vote.reason};

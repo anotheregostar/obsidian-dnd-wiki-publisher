@@ -1,4 +1,4 @@
--- Private diagnostics DB only. Do not put rows in wiki/source publication.
+﻿-- Private diagnostics DB only. Do not put rows in wiki/source publication.
 -- No Discord user/guild/channel id, username, interaction token or scope hash.
 CREATE TABLE IF NOT EXISTS companion_question_log (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,

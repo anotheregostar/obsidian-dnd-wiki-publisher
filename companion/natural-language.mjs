@@ -1,3 +1,6 @@
+import {parseHistorical} from './history-routes.mjs';
+import {parseExtended} from './intent-extensions.mjs';
+import {parseReviewRoute} from './feedback-routes.mjs';
 import {parsePlayerQuestion} from './player-questions.mjs';
 // Deterministic routing only. Rules recognize the user's requested operation;
 // names and facts are resolved against the approved release, never the parser.
@@ -77,6 +80,10 @@ export function parseNaturalQuestion(raw,normalize){
   if(/^(?:what|which) (?:is|are) (?:its|his|her|their) (?:current |recorded )?level(?:s)?$/.test(q))return fieldRoute('level','it');
   if(/^(?:who (?:plays|is playing)|what is (?:the )?real (?:name|identity) of|what is (?:the )?player name (?:for|of))\b/.test(q))return {intent:'unavailable',reason:'Personal player identities are not indexed by Companion.'};
   if(/\b(?:dm summary|dm summaries|dm only notes|hidden dm notes|private dm notes|unpublished transcript|raw transcript)\b/.test(q))return {intent:'unavailable',reason:'Companion cannot access DM summaries, hidden notes or unpublished transcripts.'};
+  const history=parseHistorical(q);if(history?.intent==='location-feature')return history;
+  const extended=parseExtended(q);if(extended)return extended;
+  if(history)return history;
+  const reviewed=parseReviewRoute(q);if(reviewed)return reviewed;
   m=/^(?:what|which) (?:faction|factions|organization|organizations) (?:is|are|was|were) (.+?) affiliated with$/.exec(q);
   if(m)return fieldRoute('affiliations',m[1]);
   m=/^(?:what|which) (?:faction|factions|organization|organizations) (?:does|did) (.+?) (?:work for|serve|belong to)$/.exec(q);

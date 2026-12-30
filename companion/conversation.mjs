@@ -1,4 +1,7 @@
+import {safePlan,restrictedQuestion} from './interpreter.mjs';
 import {rendererPage,validPage,VIEW_ID} from './renderer-catalogue.mjs';
+import {presentationPlan,presentationRoute,safePresentationRoute,validPresentationContext,pageInfo} from './presentation.mjs';
+import {safeCampaignRoute} from './campaign-selection.mjs';
 import {sessionDate} from './natural-language.mjs';
 import {normalize,result,ref,words,hasPhrase} from './engine.mjs';
 const PRONOUN=/^(?:it|him|her|he|she|they|them|that|that thing|that person|that item|that npc|that quest|that location|this thing|this person|this item|this npc|this quest|this location|the same one|the same item)$/;
@@ -6,7 +9,7 @@ const CLEAR=/^(?:clear (?:my )?(?:context|conversation|memory)|forget (?:that|my
 const YES=/^(?:yes|yeah|yep|correct|that one|thats right|that s right)$/;
 const NO=/^(?:no|nope|neither|none of those|something else|someone else|other|another one|none)$/;
 const LAST=/\b(?:then|that session|that day)\b/;
-const SUPPORTED=new Set(['field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','acquired','topic-clarify','render-view']);
+const SUPPORTED=new Set(['query-plan','field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','acquired','topic-clarify','render-view','former-name','profile-role','item-charges','item-profile-holder','attendance','identity-aliases']);
 const ids=(engine,campaign,x)=>[...new Set((Array.isArray(x)?x:[]).filter(id=>engine.docs.get(id)?.campaign===campaign))].slice(0,6);
 function clarify(engine,choices,text='Which subject did you mean?'){
   return result(text+'\n'+choices.map((id,i)=>(i+1)+'. '+engine.docs.get(id).title).join('\n')+'\nReply with the number, name, or another clue.',choices.map(id=>ref(engine.docs.get(id))),'ambiguous',{choices});
@@ -29,6 +32,7 @@ function choiceIndex(text,choices,engine){
 function isChoiceText(text){return YES.test(text)||NO.test(text)||/^(?:option |number |the )?(?:[1-6]|first|second|third|fourth|fifth|sixth)(?:st|nd|rd|th)?(?: one)?$/.test(text);}
 function sanitizeRoute(engine,route,campaign){
   if(!route||!SUPPORTED.has(route.intent))return null;
+  if(route.intent==='query-plan')return safePlan(engine,route,campaign);
   const safe=engine.contextRoute(route);
   for(const slot of ['name','target'])if(safe[slot]&&engine.docs.get(safe[slot])?.campaign!==campaign)delete safe[slot];
   return safe;
@@ -73,20 +77,36 @@ export function readableText(value){
 }
 function formatVisibleAnswer(a){
  if(!a)return;
- a.text=readableText(a.text);
+ a.text=readableText(a.text);if(a.presentationProse)a.presentationProse=readableText(a.presentationProse);
+ for(const part of a.parts||[])part.text=readableText(part.text);
  // Avoid modifying renderer page values after their explicit pagination plan;
  // all other profile/renderer fields get the same readable layout.
  if(a.profile){a.profile.summary=readableText(a.profile.summary);for(const f of a.profile.fields||[])f.value=readableText(f.value);}
  if(!a.page)for(const r of a.cards?.records||[])for(const f of r.fields||[])f.value=readableText(f.value);
 }
 export async function answerConversation(engine,command,options,previous=null){
+  // Presentation controls are scoped to this player's current wiki revision.
+  // Rebuild from the safe structured route; never store player question text,
+  // HTML, answer payloads, or arbitrary user-provided URLs in the context.
+  const campaign=engine.scope(options.campaign),button=options.presentationButton,text=normalize(options.question||'');
+  const prior=previous?.presentationContext,typed=/^(?:next(?: page| image| picture)?|previous(?: page| image| picture)?|prev(?: page| image| picture)?|page \d+|image \d+)$/.test(text);
+  if(button||command==='ask'&&typed&&prior){
+    const route=campaign&&validPresentationContext(prior)?safePresentationRoute(engine,campaign,prior.route):null;
+    if(!route||button&&button.nonce!==prior.nonce)return {answer:result('This page or gallery expired or belongs to another player. Ask for it again.',[],'invalid'),state:previous,control:true};
+    const index=button?button.index:/^(?:page|image) \d+$/.test(text)?Number(text.split(' ')[1])-1:/^(?:previous|prev)/.test(text)?prior.index-1:prior.index+1;
+    if(!Number.isInteger(index)||index<0||index>=prior.total)return {answer:result('That page is outside the available range. Use Previous or Next.',[],'invalid'),state:previous,control:true};
+    const a=await engine.resolveNatural(route,campaign,'');formatVisibleAnswer(a);const plan=presentationPlan(a);
+    if(!plan||plan.kind!==prior.kind||plan.pages.length!==prior.total)return {answer:result('This view has changed. Ask for it again.',[],'invalid'),state:null,control:true};
+    const context={...prior,index};
+    return {answer:pageInfo(a,context,campaign),state:{...(nextState(engine,campaign,a)||{subjects:previous?.subjects||[],route:null,pending:null}),presentationContext:context},control:true};
+  }
   // Choices work as text in every client, and as nonce-bound buttons in
   // Discord. Old/shared buttons cannot resolve a different player's turn.
   if(options.choiceButton){
     const p=previous?.pending,b=options.choiceButton,c=engine.scope(options.campaign);
-    if(!p||!c||p.nonce!==b.nonce||!['name','target','date'].includes(p.slot)||!/^([a-f0-9]{32})$/.test(p.nonce||'')||!Number.isInteger(b.index)||b.index<0||b.index>6||b.index!==6&&b.index>=p.choices.length||p.choices.some(id=>engine.docs.get(id)?.campaign!==c))
+    if(!p||!c||p.nonce!==b.nonce||!['name','target','date'].includes(p.slot)||!/^([a-f0-9]{32})$/.test(p.nonce||'')||!Number.isInteger(b.index)||b.index<0||b.index>7||b.index===7&&(p.slot!=='name'||p.route?.intent!=='describe'||p.choices.length!==2)||b.index<6&&b.index>=p.choices.length||p.choices.some(id=>engine.docs.get(id)?.campaign!==c))
       return {answer:result('This clarification expired or belongs to another player. Ask the question again.',[],'invalid'),state:previous,control:true};
-    command='ask';options={...options,question:b.index===6?'something else':String(b.index+1)};
+    command='ask';options={...options,question:b.index===7?'both':b.index===6?'something else':String(b.index+1)};
   }
   const out=await converse(engine,command,options,previous);
   formatVisibleAnswer(out.answer);
@@ -94,13 +114,22 @@ export async function answerConversation(engine,command,options,previous=null){
   if(p&&c&&['name','target','date'].includes(p.slot)&&p.choices?.length){
     p.nonce=crypto.randomUUID().replace(/-/g,'');
     out.answer.choices=p.choices;
-    out.answer.clarification={nonce:p.nonce,campaign:c,slot:p.slot};
+    out.answer.clarification={nonce:p.nonce,campaign:c,slot:p.slot,allowBoth:p.slot==='name'&&p.route?.intent==='describe'&&p.choices.length===2};
+  }
+  const plan=presentationPlan(out.answer);
+  if(c&&plan&&plan.pages.length>1&&plan.pages.length<=1000){
+    const route=presentationRoute(engine,c,out.answer,command,options)||safePresentationRoute(engine,c,options.campaignRoute);
+    if(route){const context={kind:plan.kind,route,index:0,total:plan.pages.length,nonce:crypto.randomUUID().replace(/-/g,'')};out.state={...(out.state||{subjects:[],route:null,pending:null}),presentationContext:context};pageInfo(out.answer,context,c);}
   }
   return out;
 }
 async function converse(engine,command,options,previous=null){
   const campaign=engine.scope(options.campaign),question=String(options.question||options.name||'').trim();
+  const restrictedText=normalize(question+' '+(options.renderer||''));
+  if(/\b(?:dm|gm|game master) (?:summary|summaries|only notes|notes|prep|preparation|plans)\b|\b(?:unpublished transcript|raw transcript)\b/.test(restrictedText)||command==='view'&&[normalize(options.name),normalize(options.renderer)].some(x=>['dm','gm','game master'].includes(x)))return {answer:{...result('DM summaries and private notes are not available in Companion’s player-only index. Try /recap or /view for the published player session summary.',[],'not-found'),restricted:true},state:null,control:true};
+  if(restrictedQuestion(question+' '+(options.renderer||'')))return {answer:{...result('That information is not available in Companion’s published player records.',[],'not-found'),restricted:true},state:null,control:true};
   if(!campaign)return finish(engine,campaign,await engine.answer(command,options));
+  if(options.campaignRoute){const route=safeCampaignRoute(engine,campaign,options.campaignRoute);if(!route)return {answer:result('That campaign choice expired. Ask the question again.',[],'invalid'),state:null,control:true};if(route.intent==='campaign-pending'){const answer=clarify(engine,route.choices);answer.pending={slot:route.slot,route:route.route,choices:route.choices};return finish(engine,campaign,answer,{continuation:true});}return finish(engine,campaign,await engine.resolveNatural(route,campaign,''),{continuation:true});}
   const text=normalize(question),known=ids(engine,campaign,previous?.subjects);
   const label=id=>engine.docs.get(id).title;
   if(command==='ask'&&CLEAR.test(text))return {answer:result('Cleared your short-lived campaign question context. This does not delete any private diagnostic log.'),state:null,control:true,...(previous?.auditChain?{continuation:true,declined:true}:{})};
@@ -136,6 +165,11 @@ async function converse(engine,command,options,previous=null){
       if(NO.test(text)){
         if(['name','target'].includes(pending.slot))return {answer:result('What else do you remember? Give me a different name, description, location, or other clue. I’ll keep your original question in mind.',[],'ambiguous'),state:{subjects:[],route:null,pending:{slot:pending.slot,route,choices:[]}},continuation:true};
         return {answer:result('No problem. Ask again with the name you meant.',[],'not-found'),state:null,continuation:true,declined:true};
+      }
+      if(text==='both'&&pending.slot==='name'&&route.intent==='describe'&&choices.length===2){
+        const answers=await Promise.all(choices.map(name=>engine.resolveNatural({...route,name},campaign,'')));
+        const refs=answers.flatMap(a=>a.refs||[]),body=answers.map(a=>a.text).join('\n\n');
+        return finish(engine,campaign,result(body,refs,answers.every(a=>a.kind==='lookup')?'lookup':'not-found',{parts:answers.map(a=>({text:a.text,refs:a.refs,kind:a.kind})),subjects:choices}),{continuation:true});
       }
       const choice=choiceIndex(text,choices,engine);
       const incoming=engine.naturalRoute(question,campaign);
@@ -269,7 +303,7 @@ export function createContextStore({clock=()=>Date.now(),ttl=CONTEXT_TTL_MS,maxE
   const memory=new Map();
   function prune(){const now=clock();for(const [k,v] of memory)if(v.expires<=now)memory.delete(k);}
   async function keyFor(scope){
-    if(!scope||!/^\d{16,22}$/.test(scope.user||'')||!/^\d{16,22}$/.test(scope.guild||'')||!/^\d{16,22}$/.test(scope.channel||'')||!['Waterdeep','Candlekeep'].includes(scope.campaign))return null;
+    if(!scope||!/^\d{16,22}$/.test(scope.user||'')||!/^\d{16,22}$/.test(scope.guild||'')||!/^\d{16,22}$/.test(scope.channel||'')||!['Waterdeep','Candlekeep','CampaignChoice'].includes(scope.campaign))return null;
     const data=new TextEncoder().encode([scope.guild,scope.channel,scope.user,scope.campaign].join('|'));
     return [...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(x=>x.toString(16).padStart(2,'0')).join('');
   }

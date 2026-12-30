@@ -72,6 +72,7 @@ function sources(answer,campaign){
 function classification({answer,delivery,operation,declined,control,state}){
  if(delivery!=='delivered')return 'delivery-failed';
  if(answer.kind==='runtime-error')return 'runtime-error';
+ if(answer.restricted===true)return 'restricted';
  if(control)return 'control';
  if(declined)return 'declined';
  if(operation==='unavailable')return 'restricted';

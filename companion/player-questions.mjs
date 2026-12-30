@@ -1,5 +1,6 @@
 // Additional player-facing question families. All aggregates use the same
 // revision-bound published records as the existing single-note lookups.
+import {shortName} from './reply-layouts.mjs';
 import {normalize,result,ref,hasPhrase} from './engine.mjs';
 import {sessionDate} from './natural-language.mjs';
 const short=(s,n=260)=>String(s||'').length>n?String(s).slice(0,n-1)+'…':String(s||'');
@@ -153,6 +154,10 @@ async function planning(e,c,facet,brief=false){
   }
  }
  if(!rs.length)return result(label+' — no matching explicit records in the reviewed handoffs or active quest notes. This does not establish none exist.',[ref(d)],'not-found');
+ if(brief){
+  const steps=rs.filter(x=>x.record.title==='Recorded next step');
+  if(steps.length){const firstIndex=rs.indexOf(steps[0]);const merged={record:row('Next steps',steps.flatMap(x=>x.record.fields.filter(f=>f.label==='Summary'||f.label==='Related thread').map(f=>field(f.label==='Summary'?'Next step':f.label,f.value))),steps.flatMap(x=>x.record.links||[])),source:steps[0].source};rs.splice(firstIndex,steps.length,merged);}
+ }
  const refs=[...new Map([ref(d),...rs.map(x=>x.source)].map(x=>[x.id+'|'+x.anchor,x])).values()];
  const text=c+' · '+label+'\nLatest published session: '+d.date+'. '+(facet==='promises'?'These are recorded commitments and follow-up cues, not proof of outstanding debts. Includes up to two earlier session handoffs, with unconfirmed current status. ':facet==='meetings'?'These are recorded contact/destination cues, not confirmed appointments. Includes up to two earlier session handoffs, with unconfirmed current status. ':'Latest handoff and active quest next steps; older threads are not presumed still open. ')+(qs.length>8?'Showing up to eight active quests. ':'')+'See source-linked cards.';
  return card(label+' · '+c,text,rs.map(x=>({...x.record,source:x.source})),refs);
@@ -233,7 +238,7 @@ async function profile(e,d,facet,date){
  if(facet==='journals'||facet==='latest-journal'){
   const names=e.names.get(d.id),js=[...e.docs.values()].filter(j=>j.campaign===d.campaign&&j.kind==='playersummary'&&names.includes(normalize(j.title.split(/ Summary - /i)[0]))&&j.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,facet==='latest-journal'?1:5);
   if(!js.length)return result('No published player journals found for '+d.title+'.',[ref(d)],'not-found');
-  const docs=await Promise.all(js.map(j=>e.fullDocument(j))),records=docs.map(j=>row(j.date,[field('Journal',sections(j,/Player Journal Entry/i).map(s=>s.display||s.text).join('\n\n')||extract(j,/Memorable Moments$/i)||'See journal')]));
+  const docs=await Promise.all(js.map(j=>e.fullDocument(j))),records=docs.map(j=>row(j.date,[{label:'Journal',value:sections(j,/Player Journal Entry/i).map(s=>s.display||s.text).join('\n\n')||extract(j,/Memorable Moments$/i)||'See journal'}]));
   return card(d.title+' · latest journal'+(docs.length===1?'':'s'),'Latest '+docs.length+' published player journal '+(docs.length===1?'entry.':'entries, newest first.'),records,docs.map(j=>ref(j,first(j,/Player Journal Entry/i))));
  }
  const doc=await e.fullDocument(d),ss=sections(doc,facet==='timeline'?/^Timeline Summary/i:/^(?:Character profile|Character overview|Backstory|Character Backstory)(?: \/|$)/i);
@@ -252,7 +257,7 @@ async function profile(e,d,facet,date){
   }
   const records=timeline.records.filter(r=>!known||val(r,'Session')===known).map(r=>({...r,source:ref(doc,timeline)}));
   if(!records.length)return result('No published timeline scene for '+doc.title+' on that date. That does not prove absence from the session.',[ref(doc,timeline)],'not-found');
-  return card(doc.title+' · timeline',doc.title+' — '+records.length+' recorded character timeline scenes in the published timeline renderer'+(known?' for '+known:', newest first')+'. See linked wiki for all scenes.',records,[ref(doc,timeline)]);
+  return card(shortName(doc)+' · timeline',doc.title+' — '+records.length+' recorded character timeline scenes in the published timeline renderer'+(known?' for '+known:', newest first')+'. See linked wiki for all scenes.',records,[ref(doc,timeline)]);
  }
  if(!ss.length)return result('No published '+facet+' view for '+doc.title+'.',[ref(doc)],'not-found');
  return result(doc.title+' — published '+facet+' (excerpt; open the linked wiki for the full renderer).\n'+short(ss.map(present).join('\n\n'),1450),ss.slice(0,3).map(s=>ref(doc,s)));

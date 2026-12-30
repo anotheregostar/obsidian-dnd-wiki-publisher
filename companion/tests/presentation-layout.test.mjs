@@ -18,7 +18,7 @@ test('real item abilities retain each wiki list item on its own line in answer a
  const a=await ask('What can the Stone of Golorr do?'),m=discordMessage(a,engine,'Waterdeep');
  assert.equal(a.kind,'lookup');assert.ok(a.text.split('\n').filter(x=>x.startsWith('• ')).length>=6);assert.doesNotMatch(a.text,/^•\s*$/m);
  assert.match(a.text,/\n• Reads the memories/);assert.match(a.text,/\n\nProperties\n• /);
- assert.match(m.content,/\n• Reads the memories/);
+ assert.match([m.content,...(m.embeds||[]).map(e=>e.description||'')].join('\n'),/\n• Reads the memories/);
 });
 test('real quest checklist retains checkbox lines without orphan or duplicate bullet glyphs',async()=>{
  const a=await ask('What do we still need to do for Investigate the Icewind Dale Curse?');

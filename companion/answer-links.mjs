@@ -58,13 +58,13 @@ const escapeMarkdown=s=>String(s).replace(/[\\\[\]`]/g,'\\$&');
 export function discordLinkedText(text,engine,campaign,explicit=[],limit=1000,maxLinks=12){
  let raw=String(text??'');if(raw.length>limit)raw=raw.slice(0,limit-1)+'…';
  const segments=answerLinkSegments(raw,engine,campaign,explicit);
- let length=segments.reduce((n,x)=>n+escapeMarkdown(x.text).length,0),used=0;
+ let length=segments.reduce((n,x)=>n+escapeMarkdown(x.text).length,0),used=0;const seen=new Set();
  if(length>limit)return escapeMarkdown(raw.slice(0,Math.floor((limit-1)/2)))+'…';
  return segments.map(s=>{
   const plain=escapeMarkdown(s.text),url=wikiUrl(s.ref);
-  if(!url||used>=maxLinks)return plain;
+  if(!url||used>=maxLinks||seen.has(url))return plain;
   const link='['+plain+']('+url+')',next=length+link.length-plain.length;
   if(next>limit)return plain;
-  used++;length=next;return link;
+  used++;seen.add(url);length=next;return link;
  }).join('');
 }
