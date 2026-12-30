@@ -27,8 +27,9 @@
 - [x] Show directional recorded relationship statuses and dated authored relationship changes; show chronological quest activity with current recorded status. Missing standalone group notes return exact public mentions as evidence only, never inferred status.
 - [x] Present latest recorded interactions without inventing dialogue; preserve source links, campaign-first selection, signed pagination and private-note exclusion.
 - [x] 16 new tests passed, including actual signed mocked Discord interactions, cross-campaign replay, no context leakage, and visible caveats. Existing benchmark 100/100, variations 45/45. Reconstructed suite 131/155 passed; same 24 pre-existing failures and no new failed tests. Dry run preserves production bindings and AI off.
-- [ ] Confirm v10 on the live Worker and player-test in Discord.
-- [ ] Obtain authorization before publishing additional source-only changes to the public repository.
+- [x] Confirm v10 active on the existing Worker (100% rollout, v9 rollback retained).
+- [ ] Brian: player-test v10 in Discord.
+- [x] Brian approved v10 deployment and separate source-only branch publication on December 30, 2026.
 
 ### Next candidates
 - [ ] More interactive quick actions from answer cards (timeline, related quests, images).
