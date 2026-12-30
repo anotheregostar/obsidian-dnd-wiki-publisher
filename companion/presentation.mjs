@@ -1,3 +1,4 @@
+import {investigationIntent,safeInvestigationRoute} from './investigations.mjs';
 // Deterministic presentation only: source text, structured records and approved
 // assets stay unchanged in the answer model. No generated facts or raw user
 // question text are retained in the paging context.
@@ -84,6 +85,7 @@ export function presentationPlan(answer){
 const id=/^n-[a-f0-9]{24}$/;
 const allowed=new Set(['images','session','profile-view','journal','quest-cards','briefing','handoff','reward-review','item-holders','acquired','catchup','compare-sessions','last-contact','visit','graph','map','field','section','describe','status','holder','where','inventory','members','relationships','identity-aliases','location-people']);
 export function safePresentationRoute(engine,campaign,route){
+ if(investigationIntent(route?.intent))return safeInvestigationRoute(engine,campaign,route);
  if(!route||!allowed.has(route.intent))return null;
  const safe=engine.contextRoute(route);
  if(!safe||safe.intent!==route.intent)return null;

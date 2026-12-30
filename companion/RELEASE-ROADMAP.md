@@ -19,3 +19,19 @@
 - [ ] Reconcile the historic fixture/test discrepancies separately; do not mask failures.
 - [ ] Keep full wiki renderer parity, campaign index release checks, and Companion source synchronised.
 - [x] Brian approved public source-only checkpoint publication on December 30, 2026.
+
+## December 30, 2026: conversational investigations (v10)
+
+- [x] Extend contextual pronoun/possessive follow-ups using existing per-player, per-channel, per-campaign, revision-bound ten-minute context. No raw questions retained in answer context.
+- [x] Join active or named quest notes to explicitly recorded NPC/PC involvement and quest givers; reverse join from named character to quest history. Recorded connections are not guarantees of assistance.
+- [x] Show directional recorded relationship statuses and dated authored relationship changes; show chronological quest activity with current recorded status. Missing standalone group notes return exact public mentions as evidence only, never inferred status.
+- [x] Present latest recorded interactions without inventing dialogue; preserve source links, campaign-first selection, signed pagination and private-note exclusion.
+- [x] 16 new tests passed, including actual signed mocked Discord interactions, cross-campaign replay, no context leakage, and visible caveats. Existing benchmark 100/100, variations 45/45. Reconstructed suite 131/155 passed; same 24 pre-existing failures and no new failed tests. Dry run preserves production bindings and AI off.
+- [ ] Confirm v10 on the live Worker and player-test in Discord.
+- [ ] Obtain authorization before publishing additional source-only changes to the public repository.
+
+### Next candidates
+- [ ] More interactive quick actions from answer cards (timeline, related quests, images).
+- [ ] Refine renderer headings, source labels and card pagination, without duplicating content.
+- [ ] Expand multi-note question coverage and benchmark against novel player questions and real feedback.
+- [ ] Review actual player feedback after rollout; fix genuinely incorrect answers, not just unanswered questions with no canonical evidence.

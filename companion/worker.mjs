@@ -70,7 +70,7 @@ export function discordMessage(answer,engine=null,campaign=null,appearance=null,
     const start=answer.page?.start?answer.page.start-1:0;
     const total=answer.page?.total||plan?.pages?.length||1,current=answer.page?.index??index;
     const grouped=!answer.page&&/^(?:Active quests|Next-session briefing|Open leads)| · timeline$|Clues, Mysteries & Unanswered Questions|Unresolved Threads/i.test(originalTitle);
-    const heading=(r,i)=>grouped||/^\d{4}-\d{2}-\d{2}$/.test(r.title)?r.title:((r.ordinal||start+i+1)+'. '+r.title);
+    const heading=(r,i)=>answer.cards.intro||grouped||/^\d{4}-\d{2}-\d{2}$/.test(r.title)?r.title:((r.ordinal||start+i+1)+'. '+r.title);
     const prose=(records||[]).some(r=>escapedLength(recordText(r))>890||(r.fields?.length===1&&/^Journal$/i.test(r.fields[0].label)));
     const baseCard={title,url,color:semanticColor(engine?.docs.get(answer.cards.ref.id)?.kind)};
     const count=new Set((records||[]).map((r,i)=>r.ordinal||start+i+1)).size;
@@ -113,6 +113,7 @@ export function discordMessage(answer,engine=null,campaign=null,appearance=null,
     }
     if(rich){
       content=grouped?'':title+(total>1?' · Page '+(current+1)+' of '+total:'')+(total>1&&!page?.nonce&&!answer.page?.nonce?' · Open the wiki for more.':'');
+      if(answer.cards.intro)content+=(content?'\n':'')+format(answer.cards.intro,refs,cross?275:500,4);
       components.push(...nav(answer.page,'obview'),...nav(page,'obpres'));
     }
   }
@@ -147,7 +148,7 @@ export function discordMessage(answer,engine=null,campaign=null,appearance=null,
       // when the answer itself already identifies the character. Preserve
       // fuzzy matches and all evidence/uncertainty disclaimers.
       let text=withoutAlias(answer.text);
-      if(answer.cards?.records?.length)text=String(answer.cards.title)+' · Open the linked wiki for the complete renderer.';
+      if(answer.cards?.records?.length)text=(answer.cards.intro?answer.cards.intro+'\n\n':'')+String(answer.cards.title)+' · Open the linked wiki for the complete renderer.';
       content=format(text,refs,cross?610:1680,8);
       if(content.endsWith('…')&&refs.length)content+='\n\nExcerpt; see the linked wiki for the full record.';
     }
@@ -330,7 +331,7 @@ export function createWorker({fetcher=fetch,loader=createReleaseLoader({fetcher}
         const strong=relevant.filter(r=>r.outcome.answer.kind==='lookup'&&(r.outcome.answer.refs||[]).length);
         if(strong.length===1&&!rows.some(r=>r.outcome.answer.kind==='search-limit')&&['recorded-name','location-roster','occupation-place','venue-parent'].includes(strong[0].engine.naturalRoute(opts.question||'',strong[0].campaign).route?.intent)){const r=strong[0];return run(body,env,opts,r.campaign,started,{...r,auto:true});}
       }
-      const followup=command==='ask'&&/\b(?:it|him|her|they|them|his|its|their|that session|that day|next page|previous page)\b/i.test(opts.question||'');
+      const followup=command==='ask'&&/\b(?:it|him|her|he|she|they|them|his|its|their|that quest|the quest|that session|that day|next page|previous page)\b/i.test(opts.question||'');
       if(!replay&&!opts.allCampaigns&&followup&&!globalSearch){
         const contextual=relevant.filter(r=>r.previous?.subjects?.some(id=>(r.outcome.answer.subjects||[]).includes(id))||r.outcome.continuation);
         if(contextual.length===1){const r=contextual[0];return run(body,env,opts,r.campaign,started,{...r,auto:true});}

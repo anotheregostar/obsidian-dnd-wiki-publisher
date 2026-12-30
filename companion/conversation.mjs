@@ -4,12 +4,12 @@ import {presentationPlan,presentationRoute,safePresentationRoute,validPresentati
 import {safeCampaignRoute} from './campaign-selection.mjs';
 import {sessionDate} from './natural-language.mjs';
 import {normalize,result,ref,words,hasPhrase} from './engine.mjs';
-const PRONOUN=/^(?:it|him|her|he|she|they|them|that|that thing|that person|that item|that npc|that quest|that location|this thing|this person|this item|this npc|this quest|this location|the same one|the same item)$/;
+const PRONOUN=/^(?:it|him|her|he|she|they|them|his|its|their|that|that thing|that person|that item|that npc|that quest|the quest|this person|that location|this thing|this person|this item|this npc|this quest|this location|the same one|the same item)$/;
 const CLEAR=/^(?:clear (?:my )?(?:context|conversation|memory)|forget (?:that|my context|our conversation)|reset(?: context| conversation)?)$/;
 const YES=/^(?:yes|yeah|yep|correct|that one|thats right|that s right)$/;
 const NO=/^(?:no|nope|neither|none of those|something else|someone else|other|another one|none)$/;
 const LAST=/\b(?:then|that session|that day)\b/;
-const SUPPORTED=new Set(['query-plan','field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','acquired','topic-clarify','render-view','former-name','profile-role','item-charges','item-profile-holder','attendance','identity-aliases']);
+const SUPPORTED=new Set(['quest-connections','relationship-history','quest-history','interaction-history','query-plan','field','status','section','describe','holder','where','encounter','relationships','journal','inventory','members','session','images','location-people','last-contact','visit','profile-view','graph','map','catchup','acquired','topic-clarify','render-view','former-name','profile-role','item-charges','item-profile-holder','attendance','identity-aliases']);
 const ids=(engine,campaign,x)=>[...new Set((Array.isArray(x)?x:[]).filter(id=>engine.docs.get(id)?.campaign===campaign))].slice(0,6);
 function clarify(engine,choices,text='Which subject did you mean?'){
   return result(text+'\n'+choices.map((id,i)=>(i+1)+'. '+engine.docs.get(id).title).join('\n')+'\nReply with the number, name, or another clue.',choices.map(id=>ref(engine.docs.get(id))),'ambiguous',{choices});
@@ -243,7 +243,7 @@ async function converse(engine,command,options,previous=null){
       if(!a.error&&['canonical','alias'].includes(a.match))return {answer:result('What would you like to know about '+a.d.title+'? For example: status, history, location, relationships, or artwork.',[ref(a.d)],'ambiguous'),state:{subjects:[a.d.id],route:null,pending:null}};
     }
     const whatAbout=/^(?:what about|how about|and) (.+)$/.exec(text);
-    if(whatAbout){
+    if(whatAbout&&!['name','target'].some(k=>PRONOUN.test(normalize(route?.[k]||'')))){
       const prior=sanitizeRoute(engine,previous?.route,campaign);
       if(!prior||!prior.name||known.length!==1||prior.target){
         const choice=engine.naturalChoose(whatAbout[1],campaign,['npc','player','item','quest','location','event','faction']);

@@ -1,3 +1,4 @@
+import {investigationRoute,investigationIntent,executeInvestigation} from './investigations.mjs';
 import {improvedRoute,shortName} from './reply-layouts.mjs';
 import {identityRoute,answerIdentity} from './identity-routes.mjs';
 import {casualNormalize,compactPlan} from './casual-language.mjs';
@@ -345,6 +346,7 @@ export class CompanionEngine {
       abilities:/^(?:Abilities and Properties|Overview \/ Item Abilities|Item Abilities)(?: \/|$)/i,
       participants:/^NPC\/PC Involvement$/i,
       'event-summary':/^Event Summary$/i,'location-activity':/^Events & Interactions|Encounters & Events/i,'item-activity':/^Current State|Significant Activity/i,'faction-overview':/^Current Overview$/i,
+      'physical-description':/^(?:Physical description|Canonical appearance)(?: \/|$)/i,
       history:/^(?:History & Lore|Historical|Backstory|Character Backstory|Current overview)(?: \/|$)/i
     };
     return mapResult(this.fullDocument(a.d),d=>{
@@ -352,7 +354,7 @@ export class CompanionEngine {
       if(section==='objectives')ss=ss.sort((x,y)=>Number(/checklist/i.test(y.heading))-Number(/checklist/i.test(x.heading)));
       if(!ss.length)return result('No matching published '+section+' section is available for '+d.title+'.',[ref(d)],'not-found');
       const selected=ss.slice(0,2);
-      const label=section==='objectives'?'Recorded objectives and progress (includes completed steps)':section==='participants'?'Recorded NPC/PC involvement (roles as recorded)':section==='history'?'Recorded history/background':section==='faction-overview'?'Recorded faction overview (leadership as described, not inferred)':section==='location-activity'?'Recorded location events and interactions':section==='item-activity'?'Recorded item state and activity (not an inferred outcome)':section==='received'?'Recorded rewards received':section==='promised'?'Recorded rewards promised':section==='abilities'?'Recorded abilities and properties':'Recorded event summary';
+      const label=section==='objectives'?'Recorded objectives and progress (includes completed steps)':section==='participants'?'Recorded NPC/PC involvement (roles as recorded)':section==='history'?'Recorded history/background':section==='faction-overview'?'Recorded faction overview (leadership as described, not inferred)':section==='location-activity'?'Recorded location events and interactions':section==='item-activity'?'Recorded item state and activity (not an inferred outcome)':section==='received'?'Recorded rewards received':section==='promised'?'Recorded rewards promised':section==='abilities'?'Recorded abilities and properties':section==='physical-description'?'Recorded appearance':'Recorded event summary';
       const prior=section==='objectives'&&d.status?'Recorded status: '+d.status+'\n':'';
       return result(d.title+' — '+label+'\n'+prior+shorten(selected.map(present).join('\n\n'),1250)+(ss.length>selected.length?'\nMore details in the wiki.':''),selected.map(s=>ref(d,s)));
     });
@@ -593,6 +595,7 @@ export class CompanionEngine {
     if(other||scopeSuffix&&campaign&&scopeSuffix[1]!==normalize(campaign))return {error:result('That campaign is not selected in this channel. Choose a permitted campaign explicitly.',[],'invalid')};
     const q=scopeSuffix&&campaign?query.replace(/\s+(?:in|from|for) (?:Waterdeep|Candlekeep)[?.!]?\s*$/i,''):query;
     const cq=casualNormalize(q);
+    const investigation=investigationRoute(normalize(cq));if(investigation)return {route:investigation,query:q};
     const narrow=improvedRoute(cq);if(narrow)return {route:narrow,query:q};
     const parsed=parseNaturalQuestion(cq,normalize),renderer=parseRendererQuestion(cq);
     // Preserve the established typed question families. An explicit renderer
@@ -637,6 +640,7 @@ export class CompanionEngine {
     return safe;
   }
   resolveNatural(route,campaign,q=''){
+    if(investigationIntent(route.intent))return executeInvestigation(this,route,campaign);
     if(route.intent==='query-plan')return executePlan(this,route,campaign);
     if(['history-lookup','recorded-faction-control','recorded-faction-rival','recorded-teacher','recorded-location-rule','latest-chapter','recorded-item-ability','recorded-family','resurrection-target','location-feature','recorded-faction-loyalty'].includes(route.intent))return executeHistorical(this,route,campaign);
     if(['reverse-profile','party-name','generic-location'].includes(route.intent))return executeExtended(this,route,campaign);

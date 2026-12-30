@@ -1,3 +1,4 @@
+import {investigationIntent,safeInvestigationRoute} from './investigations.mjs';
 import {normalize} from './engine.mjs';
 const CAMPAIGNS=['Waterdeep','Candlekeep'];
 export const permittedCampaigns=config=>[...new Set((Array.isArray(config)?config:[config]).filter(x=>CAMPAIGNS.includes(x)))];
@@ -47,12 +48,13 @@ export const meaningful=a=>!!a&&(a.kind==='lookup'||(a.refs||[]).length>0||['sea
 import {safePresentationRoute} from './presentation.mjs';
 import {validPage} from './renderer-catalogue.mjs';
 import {safePlan} from './interpreter.mjs';
-const additional=new Set(['render-view','count','kind-list','quest-list','level-rank','first-session','party-name','session-clarify']);
+const additional=new Set(['quest-connections','relationship-history','quest-history','render-view','count','kind-list','quest-list','level-rank','first-session','party-name','session-clarify']);
 const requiredName=new Set(['render-view']);
 const noteId=/^n-[a-f0-9]{24}$/;
 export function safeCampaignRoute(engine,campaign,route){
  if(!route||typeof route!=='object')return null;
  if(route.intent==='query-plan')return safePlan(engine,route,campaign);
+ if(investigationIntent(route.intent))return safeInvestigationRoute(engine,campaign,route);
  if(route.intent==='campaign-pending'){
   if(!['name','target','date'].includes(route.slot)||!Array.isArray(route.choices)||route.choices.length<1||route.choices.length>6||route.choices.some(id=>engine.docs.get(id)?.campaign!==campaign)||!route.route||route.route.intent==='campaign-pending')return null;
   const substitute=route.slot==='date'?engine.docs.get(route.choices[0]).date:route.choices[0];
